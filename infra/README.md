@@ -16,7 +16,7 @@ docker run --rm -v "$PWD/infra/terraform:/workspace" -w /workspace hashicorp/ter
 O output `knowledge_base_id` deve ser fornecido como `BEDROCK_KNOWLEDGE_BASE_ID`. Envie documentos e inicie a ingestão:
 
 ```bash
-scripts/sync-knowledge-base.sh cka ./documentos/cka
+scripts/sync-knowledge-base.sh artigos-ml ./documentos/ml
 ```
 
 O custo vetorial parado é armazenamento por GB-mês; S3, requests, ingestão e chamadas ao modelo são cobrados conforme região e volume. S3 Vectors evita capacidade provisionada ociosa. Consulte [preços S3](https://aws.amazon.com/s3/pricing/) e [preços Bedrock](https://aws.amazon.com/bedrock/pricing/).

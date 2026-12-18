@@ -13,17 +13,17 @@ variable "vector_bucket_name" {
 
 variable "vector_index_name" {
   type    = string
-  default = "tutor-certificacoes"
+  default = "tutor-rag"
 }
 
 variable "knowledge_base_name" {
   type    = string
-  default = "tutor-certificacoes"
+  default = "tutor-rag"
 }
 
 variable "knowledge_base_role_name" {
   type    = string
-  default = "tutor-certificacoes-bedrock-kb"
+  default = "tutor-rag-bedrock-kb"
 }
 
 variable "data_source_name" {

@@ -6,23 +6,15 @@ repo_root="$(cd -- "$script_dir/.." && pwd)"
 tf_dir="$repo_root/infra/terraform"
 
 if [[ $# -lt 2 || $# -gt 3 ]]; then
-  printf 'Uso: %s <certificacao> <pasta> [bucket]\n' "$0" >&2
+  printf 'Uso: %s <colecao> <pasta> [bucket]\n' "$0" >&2
   exit 2
 fi
 
-cert="$1"
+collection="$1"
 source_dir="$(cd -- "$2" && pwd)"
 bucket="${3:-$(terraform -chdir="$tf_dir" output -raw documents_bucket_name)}"
-valid_certs=(cka aws-genai pmle agentic-architect gail mongodb redis)
-valid=false
-for item in "${valid_certs[@]}"; do
-  if [[ "$cert" == "$item" ]]; then
-    valid=true
-    break
-  fi
-done
-if [[ "$valid" != true || ! -d "$source_dir" ]]; then
-  printf 'Certificação inválida ou pasta inexistente.\n' >&2
+if [[ ! "$collection" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ${#collection} -gt 50 || ! -d "$source_dir" ]]; then
+  printf 'Coleção inválida ou pasta inexistente. Use até 50 caracteres: letras minúsculas, números e hífens internos.\n' >&2
   exit 2
 fi
 
@@ -31,18 +23,18 @@ trap 'rm -rf -- "$tmp_dir"' EXIT
 
 while IFS= read -r -d '' file; do
   relative_path="${file#"$source_dir"/}"
-  key="${cert}/${relative_path}"
+  key="${collection}/${relative_path}"
   existing_metadata="${file}.metadata.json"
   metadata="$tmp_dir/metadata.json"
   if [[ -f "$existing_metadata" ]]; then
-    existing_cert="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["metadataAttributes"]["cert"]["value"])' "$existing_metadata")"
-    if [[ "$existing_cert" != "$cert" ]]; then
-      printf 'Metadados de %s declaram cert=%s, mas o argumento é %s.\n' "$file" "$existing_cert" "$cert" >&2
+    existing_collection="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["metadataAttributes"]["colecao"]["value"])' "$existing_metadata")"
+    if [[ "$existing_collection" != "$collection" ]]; then
+      printf 'Metadados de %s declaram colecao=%s, mas o argumento é %s.\n' "$file" "$existing_collection" "$collection" >&2
       exit 2
     fi
     cp -- "$existing_metadata" "$metadata"
   else
-    printf '{"metadataAttributes":{"cert":{"value":"%s","type":"STRING"}}}\n' "$cert" > "$metadata"
+    printf '{"metadataAttributes":{"colecao":{"value":"%s","type":"STRING"}}}\n' "$collection" > "$metadata"
   fi
   aws s3 cp "$file" "s3://${bucket}/${key}"
   aws s3 cp "$metadata" "s3://${bucket}/${key}.metadata.json"
