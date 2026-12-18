@@ -1,6 +1,6 @@
 # Fase 2 — Amazon Bedrock Guardrails (Denied Topics e Contextual Grounding)
 
-Guia de estudo e implementação para adicionar **Amazon Bedrock Guardrails** ao **Tutor de Certificações** (`Spring AI 2.1.0` + `AWS SDK v2 bedrockruntime 2.55.14`), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
+Guia de estudo e implementação para adicionar **Amazon Bedrock Guardrails** ao **Tutor RAG** (`Spring AI 2.1.0` + `AWS SDK v2 bedrockruntime 2.55.14`), aplicável a qualquer coleção configurada em `tutor.colecoes` (certificações ou artigos científicos), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
 
 > Todas as classes e assinaturas do Spring AI `2.1.0` e do AWS SDK v2 `2.55.14` foram verificadas diretamente nos fontes dos JARs no repositório Maven local. Os limites e preços foram conferidos na documentação oficial da AWS.
 
@@ -26,9 +26,9 @@ Guia de estudo e implementação para adicionar **Amazon Bedrock Guardrails** ao
 
 Diferente de listas estáticas de palavras (*word filters*), **Denied Topics** usa avaliação semântica baseada em uma definição em linguagem natural e exemplos opcionais. Se a entrada do usuário ou a saída do modelo corresponder a um tópico negado, o Guardrail bloqueia a resposta e devolve uma mensagem padrão configurável.
 
-Exemplos práticos para o Tutor de Certificações:
-- **Vazamento de questões reais de prova (*brain dumps*)**: definição cobrindo pedidos por questões vazadas, dumps reais de exame ou respostas memorizadas de provas oficiais (além de ser contra os termos de certificação, garante que o tutor gere apenas estudo/simulados autorais).
-- **Assuntos fora do escopo de certificações de TI**: por exemplo, aconselhamento médico, jurídico ou financeiro pessoal.
+Exemplos práticos para o Tutor RAG:
+- **Vazamento de questões reais de prova (*brain dumps*)**: definição cobrindo pedidos por questões vazadas, dumps reais de exame ou respostas memorizadas de provas oficiais (relevante para coleções de certificações).
+- **Assuntos fora do escopo das coleções**: por exemplo, aconselhamento médico, jurídico ou financeiro pessoal (evite bloquear termos técnicos legítimos caso adicione coleções de artigos científicos de áreas específicas, como biomedicina no PubMed Central — ajuste os *denied topics* conforme as coleções habilitadas em `tutor.colecoes`).
 
 ### 1.2 Contextual Grounding Check
 
@@ -96,7 +96,7 @@ Inspecionando `BedrockChatOptions.java` e `BedrockProxyChatModel.java` (`spring-
 
 ```mermaid
 flowchart LR
-    Q["Pergunta + cert"] --> GI["ApplyGuardrail (INPUT / Denied Topics)"]
+    Q["Pergunta + colecao"] --> GI["ApplyGuardrail (INPUT / Denied Topics)"]
     GI -->|"GUARDRAIL_INTERVENED"| R1["GuardrailRefusal (sem chamar KB nem LLM)"]
     GI -->|"NONE"| QA["QuestionAnswerAdvisor (KB + Converse)"]
     QA -->|"Sem chunks"| R2["Curto-circuito (não sei)"]
@@ -312,7 +312,7 @@ Considere uma pergunta média de **200 caracteres**, **4 chunks** recuperados so
 
 ### Métricas Micrometer recomendadas
 
-- `tutor.guardrail.intervencoes.total` (`Counter`, tags: `fase` = `input` | `output`, `cert`) — acompanha quantas perguntas ou respostas foram barradas.
+- `tutor.guardrail.intervencoes.total` (`Counter`, tags: `fase` = `input` | `output`, `colecao`) — acompanha quantas perguntas ou respostas foram barradas por coleção (usar apenas valores validados de `tutor.colecoes` para manter baixa cardinalidade).
 - `tutor.guardrail.text_units.total` (`Counter`, tag: `politica` = `denied_topics` | `contextual_grounding`) — alimentada diretamente com `topicPolicyUnits()` e `contextualGroundingPolicyUnits()` retornados pela AWS, permitindo estimar o gasto em tempo real no Prometheus/Grafana.
 - `tutor.guardrail.duration` (`Timer`, tag: `fase` = `input` | `output`) — acompanha o impacto de latência do Guardrail.
 
