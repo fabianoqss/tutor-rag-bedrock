@@ -13,6 +13,16 @@ spring:
         region: ${AWS_REGION:us-east-1}
         knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}
 
+tutor:
+  colecoes:
+    - cka
+    - aws-genai
+    - pmle
+    - agentic-architect
+    - gail
+    - mongodb
+    - redis
+
 management:
   endpoints:
     web:
