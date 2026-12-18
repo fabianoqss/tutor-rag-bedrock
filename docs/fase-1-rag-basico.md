@@ -1,6 +1,6 @@
 # Fase 1 — RAG Básico com Spring AI 2.1 e Amazon Bedrock Knowledge Base
 
-Guia de estudo e implementação para o **Tutor de Certificações** (`Java 25`, `Spring Boot 4.2.0`, `Spring AI 2.1.0`), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
+Guia de estudo e implementação para o **Tutor RAG** (`Java 25`, `Spring Boot 4.2.0`, `Spring AI 2.1.0`), cobrindo coleções genéricas de conhecimento (certificações como `cka`/`aws-genai` ou acervos de artigos científicos como `artigos-ml`), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
 
 > Todas as classes, constantes e propriedades de Spring AI citadas abaixo foram verificadas diretamente no código-fonte dos artefatos `2.1.0` instalados no repositório Maven local.
 
@@ -11,9 +11,10 @@ Guia de estudo e implementação para o **Tutor de Certificações** (`Java 25`,
 | Tópico do guia | Domínio AIP-C01 | Área de tarefa (Exam Guide)* |
 | --- | --- | --- |
 | `QuestionAnswerAdvisor` + Bedrock Knowledge Base (`Retrieve` API) | Domínio 1 (31%) e Domínio 2 (26%) | Task 1.3 (arquiteturas RAG e Knowledge Bases) e Task 2.2 (integração de FMs no código da aplicação) |
-| Filtro de metadados por `cert` (`filterExpression` / `RetrievalFilter`) | Domínio 1 (31%) e Domínio 3 (20%) | Task 1.3 (metadata filtering em RAG) e Task 3.2/3.3 (isolamento de contexto e mitigação de injeção) |
+| Filtro de metadados por `colecao` (`filterExpression` / `RetrievalFilter`) | Domínio 1 (31%) e Domínio 3 (20%) | Task 1.3 (metadata filtering em RAG) e Task 3.2/3.3 (isolamento de contexto e mitigação de injeção) |
 | Extração e citação de fontes (`RETRIEVED_DOCUMENTS`) | Domínio 1 (31%) e Domínio 3 (20%) | Task 1.3/1.6 (rastreabilidade de fontes) e Task 3.4 (linhagem e governança) |
 | Recusa quando não há trechos relevantes (`similarityThreshold`, `topK` e curto-circuito) | Domínio 1 (31%), Domínio 3 (20%) e Domínio 4 (12%) | Task 1.5/1.6 (parâmetros de inferência e prompt engineering), Task 3.1 (mitigação de alucinação) e Task 4.2 (otimização de custo) |
+| Ingestão de artigos científicos (parsing avançado, chunking e metadados de citação) | Domínio 1 (31%) e Domínio 4 (12%) | Task 1.3/1.4 (pipelines de ingestão, parsing multimodal e chunking) e Task 4.2 (controle de custo de ingestão) |
 | Observabilidade e métricas Micrometer (latência, tokens, perguntas sem resposta) | Domínio 4 (12%) e Domínio 5 (11%) | Task 4.3 (monitoramento de tokens e latência) e Task 5.1/5.3 (avaliação, observabilidade e troubleshooting) |
 
 \* Nota de verificação: os 5 domínios e pesos oficiais da AIP-C01 foram confirmados nas referências públicas da AWS; a numeração exata de cada *Task Statement* pode variar conforme revisões do PDF oficial do Exam Guide — confira sempre na [página oficial da certificação AIP-C01](https://aws.amazon.com/certification/certified-generative-ai-developer-professional/).
@@ -28,7 +29,7 @@ flowchart LR
     C --> S["TutorService"]
     S --> CC["ChatClient"]
     CC --> QA["QuestionAnswerAdvisor"]
-    QA -->|"Retrieve + RetrievalFilter (cert)"| KB["Bedrock Knowledge Base"]
+    QA -->|"Retrieve + RetrievalFilter (colecao)"| KB["Bedrock Knowledge Base"]
     KB -->|"List&lt;Document&gt; (score &gt;= threshold)"| QA
     QA -->|"Prompt aumentado"| M["BedrockProxyChatModel (Converse API)"]
     M -->|"ChatResponse + Usage"| S
@@ -48,7 +49,7 @@ flowchart LR
 
 ### Propriedades em `application.yml`
 
-No Spring AI 2.1.0, as propriedades de chat ficaram diretamente sob `spring.ai.bedrock.converse.chat.*` (o bloco antigo `.options.*` foi depreciado desde o 2.0.0). Para o tutor RAG, vale explicitar `max-tokens` (teto de custo) e `temperature` baixa (reduz criatividade/alucinação):
+No Spring AI 2.1.0, as propriedades de chat ficam diretamente sob `spring.ai.bedrock.converse.chat.*` (o bloco antigo `.options.*` foi depreciado desde o 2.0.0). As coleções válidas passam a ser configuradas em `tutor.colecoes` (sem enum fixo no código):
 
 ```yaml
 spring:
@@ -67,6 +68,15 @@ spring:
         knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}
         top-k: ${BEDROCK_KB_TOP_K:5}
         similarity-threshold: ${BEDROCK_KB_SIMILARITY_THRESHOLD:0.5}
+
+tutor:
+  colecoes:
+    - cka
+    - aws-genai
+    - pmle
+    - agentic-architect
+    - gail
+    - artigos-ml
 ```
 
 Propriedades opcionais também suportadas por `BedrockKnowledgeBaseVectorStoreProperties`:
@@ -124,52 +134,57 @@ public class ChatClientConfig {
 
 ---
 
-## 2. Filtro de metadados por `cert` (`filterExpression`)
+## 2. Filtro de metadados por `colecao` (`filterExpression`)
 
 ### Como os metadados funcionam na Bedrock Knowledge Base
 
-No S3, cada arquivo ingerido pela Knowledge Base pode ter um arquivo irmão `<arquivo>.metadata.json` com o atributo `cert`:
+No S3, cada arquivo ingerido pela Knowledge Base pode ter um arquivo irmão `<arquivo>.metadata.json` com o atributo `colecao`:
 
 ```json
 {
   "metadataAttributes": {
-    "cert": "cka"
+    "colecao": "cka"
   }
 }
 ```
 
-Quando a Knowledge Base executa a sincronização (*data source sync*), o atributo `cert` é indexado no vector store junto de cada chunk. Na consulta (`Retrieve` API), o filtro é aplicado **no momento da busca vetorial**, evitando misturar conteúdo de certificações diferentes e reduzindo ruído no contexto.
+Quando a Knowledge Base executa a sincronização (*data source sync*), o atributo `colecao` é indexado no vector store junto de cada chunk. Na consulta (`Retrieve` API), o filtro é aplicado **no momento da busca vetorial**, evitando misturar conteúdo de coleções diferentes (por exemplo, documentação CKA misturada com artigos de Machine Learning).
 
-### Como passar `filterExpression` dinamicamente por requisição
+### Como validar `colecao` e passar `filterExpression` dinamicamente
 
-O `QuestionAnswerAdvisor` lê a constante `QuestionAnswerAdvisor.FILTER_EXPRESSION` (`"qa_filter_expression"`) do contexto de parâmetros do advisor em cada chamada:
+Com a saída do enum fixo, a coleção chega como `String` na requisição e precisa ser validada contra a *allowlist* configurada em `tutor.colecoes` (por exemplo via `@ConfigurationProperties(prefix = "tutor")` com `Set<String> colecoes`) **antes** de montar a expressão de filtro:
 
 ```java
-String filtroCert = "cert == '" + pergunta.cert().getCodigo() + "'";
+String colecaoNormalizada = pergunta.colecao().trim().toLowerCase(Locale.ROOT);
+if (!tutorProperties.colecoes().contains(colecaoNormalizada)) {
+    throw new ColecaoInvalidaException(colecaoNormalizada);
+}
+
+String filtroColecao = "colecao == '" + colecaoNormalizada + "'";
 
 ChatClientResponse clientResponse = chatClient.prompt()
         .user(pergunta.pergunta())
-        .advisors(spec -> spec.param(QuestionAnswerAdvisor.FILTER_EXPRESSION, filtroCert))
+        .advisors(spec -> spec.param(QuestionAnswerAdvisor.FILTER_EXPRESSION, filtroColecao))
         .call()
         .chatClientResponse();
 ```
 
 ### Tradução para a API da AWS (`BedrockKnowledgeBaseFilterExpressionConverter`)
 
-O Spring AI faz o parse da string com `FilterExpressionTextParser` e o `BedrockKnowledgeBaseFilterExpressionConverter` converte a árvore para `RetrievalFilter` do AWS SDK v2:
+O Spring AI faz o parse da string passada em `QuestionAnswerAdvisor.FILTER_EXPRESSION` (`"qa_filter_expression"`) com `FilterExpressionTextParser` e o `BedrockKnowledgeBaseFilterExpressionConverter` converte a árvore para `RetrievalFilter` do AWS SDK v2:
 
 | Expressão Spring AI | `RetrievalFilter` enviado ao Bedrock |
 | --- | --- |
-| `cert == 'cka'` | `equalsValue(key="cert", value="cka")` |
-| `cert != 'cka'` | `notEquals` |
-| `cert in ['cka', 'aws-genai']` | `in` |
-| `cert nin ['gail']` | `notIn` |
+| `colecao == 'cka'` | `equalsValue(key="colecao", value="cka")` |
+| `colecao != 'cka'` | `notEquals` |
+| `colecao in ['cka', 'artigos-ml']` | `in` |
+| `colecao nin ['gail']` | `notIn` |
 | `a > 1`, `a >= 1`, `a < 1`, `a <= 1` | `greaterThan`, `greaterThanOrEquals`, `lessThan`, `lessThanOrEquals` |
 | `&&`, `\|\|`, `!` | `andAll`, `orAll`, negação via `FilterHelper.negate` |
 
 ### Boas práticas de segurança e limites AWS
 
-- **Nunca interpole string livre do usuário na `filterExpression`**: aqui `pergunta.cert()` já foi validado pelo enum `Certificacao` (`getCodigo()` só devolve valores fixos controlados), o que elimina risco de *filter expression injection*.
+- **Nunca interpole string livre do usuário na `filterExpression`**: sem o enum, validar contra `tutor.colecoes` (e restringir os nomes de coleção no YAML ao padrão `^[a-z0-9-]+$`) é o que impede *filter expression injection* (por exemplo, um cliente enviar `' || colecao != '` para burlar o isolamento de coleções).
 - **Limitação da Knowledge Base gerenciada**: operadores de substring como `startsWith` e `stringContains` não são suportados em Knowledge Bases totalmente gerenciadas; usar `==` (`equals`) ou `in` com códigos exatos é o padrão recomendado pela AWS.
 
 ---
@@ -190,14 +205,14 @@ Para cada `KnowledgeBaseRetrievalResult`, o método `toDocument(...)` preenche n
 
 - `document.getText()` — texto do chunk recuperado.
 - `document.getScore()` — score de similaridade retornado pela Knowledge Base.
-- `document.getMetadata().get("source")` — URI S3 do documento (ex.: `s3://meu-bucket/cka/pods.md`), URL ou ID conforme o tipo de `RetrievalResultLocation`.
+- `document.getMetadata().get("source")` — URI S3 do documento (ex.: `s3://meu-bucket/artigos-ml/attention.pdf`), URL ou ID conforme o tipo de `RetrievalResultLocation`.
 - `document.getMetadata().get("locationType")` — tipo de origem (ex.: `"S3"`).
 - `document.getMetadata().get("distance")` — `1.0 - score` (`DocumentMetadata.DISTANCE.value()`).
-- Todos os metadados retornados em `result.metadata()` pela Knowledge Base (ex.: `cert`, `x-amz-bedrock-kb-source-uri`).
+- Todos os metadados retornados em `result.metadata()` pela Knowledge Base (ex.: `colecao`, `titulo`, `autores`, `doi`, `x-amz-bedrock-kb-source-uri`, `x-amz-bedrock-kb-document-page-number`).
 
 ### Exemplo de extração e sanitização das fontes
 
-Remover o esquema `s3://<bucket>/` antes de devolver ao cliente evita expor o nome interno do bucket S3 na resposta HTTP (boa prática de segurança — *information hiding*) e deixa a fonte legível (ex.: `cka/pods.md`):
+Remover o esquema `s3://<bucket>/` antes de devolver ao cliente evita expor o nome interno do bucket S3 na resposta HTTP (*information hiding*) e deixa a fonte legível (ex.: `cka/pods.md` ou `artigos-ml/attention.pdf`):
 
 ```java
 @SuppressWarnings("unchecked")
@@ -208,13 +223,24 @@ private List<String> extrairFontes(ChatClientResponse clientResponse) {
     }
 
     return ((List<Document>) lista).stream()
-            .map(doc -> doc.getMetadata().get("source"))
-            .filter(String.class::isInstance)
-            .map(String.class::cast)
-            .map(this::normalizarUriS3)
+            .map(this::formatarFonte)
             .filter(fonte -> !fonte.isBlank())
             .distinct()
             .toList();
+}
+
+private String formatarFonte(Document doc) {
+    Object titulo = doc.getMetadata().get("titulo");
+    Object pagina = doc.getMetadata().get("x-amz-bedrock-kb-document-page-number");
+    if (titulo instanceof String t && !t.isBlank()) {
+        return pagina != null ? t + " (p. " + pagina + ")" : t;
+    }
+
+    Object source = doc.getMetadata().get("source");
+    if (source instanceof String uri) {
+        return normalizarUriS3(uri);
+    }
+    return "";
 }
 
 private String normalizarUriS3(String uri) {
@@ -232,7 +258,7 @@ private String normalizarUriS3(String uri) {
 
 ### Calibração de `topK` e `similarityThreshold`
 
-- **`topK`**: define o máximo de chunks retornados pela Knowledge Base (`numberOfResults` na `Retrieve` API). Para perguntas de estudo, **4 a 6** costuma equilibrar recall e custo de tokens de entrada.
+- **`topK`**: define o máximo de chunks retornados pela Knowledge Base (`numberOfResults` na `Retrieve` API). Para perguntas técnicas e de estudo, **4 a 6** costuma equilibrar recall e custo de tokens de entrada.
 - **`similarityThreshold`**: o `BedrockKnowledgeBaseVectorStore` filtra client-side os resultados com `score >= threshold`. Valores adequados variam conforme o modelo de embeddings (ex.: Amazon Titan Text Embeddings V2) e o tipo de busca (`SEMANTIC` vs `HYBRID`). Comece em torno de `0.5` e ajuste observando a distribuição real dos scores (ver seção de métricas).
 
 ### Armadilha verificada no `QuestionAnswerAdvisor`: lista vazia ainda chama o LLM
@@ -253,7 +279,7 @@ Crie um `CallAdvisor` simples (ex.: `ContextoObrigatorioAdvisor`) com `order` ma
 public class ContextoObrigatorioAdvisor implements CallAdvisor {
 
     private static final String MENSAGEM_SEM_CONTEXTO =
-            "Não encontrei trechos relevantes na base de estudos para responder a essa pergunta.";
+            "Não encontrei trechos relevantes na coleção selecionada para responder a essa pergunta.";
 
     @Override
     public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
@@ -291,22 +317,77 @@ O `DEFAULT_PROMPT_TEMPLATE` do `QuestionAnswerAdvisor` está em inglês. Fornece
 
 ```java
 private static final PromptTemplate TUTOR_PROMPT_TEMPLATE = new PromptTemplate("""
-        Pergunta do aluno:
+        Pergunta:
         {query}
 
-        Trechos recuperados da base de estudos:
+        Trechos recuperados da base de conhecimento:
         ---------------------
         {question_answer_context}
         ---------------------
 
         Responda apenas com base nos trechos acima, em português, de forma clara e objetiva.
-        Se os trechos não contiverem informação suficiente para responder com segurança, diga explicitamente que não há informação suficiente na base de estudos e não invente detalhes.
+        Se os trechos não contiverem informação suficiente para responder com segurança, diga explicitamente que não há informação suficiente na base de conhecimento e não invente detalhes.
         """);
 ```
 
 ---
 
-## 5. Observabilidade e métricas Micrometer
+## 5. Ingestão de artigos científicos na Knowledge Base
+
+Artigos científicos em PDF costumam ter duas colunas, tabelas densas, fórmulas matemáticas e figuras/gráficos — cenários em que o parser padrão de texto puro degrada a qualidade do RAG (**AIP-C01 Domínio 1 e Domínio 4**).
+
+### 5.1 Parsing avançado (tabelas, fórmulas e figuras)
+
+| Parser da Knowledge Base | Como funciona | Melhor uso em artigos | Modelo de custo AWS |
+| --- | --- | --- | --- |
+| **Bedrock Default Parser** | Extrai apenas texto plano (`.pdf`, `.md`, `.txt`, `.docx`, etc.) | Anotações em Markdown e PDFs só de texto (certificações) | **Sem custo extra** de parsing |
+| **Amazon Bedrock Data Automation (BDA)** (`BEDROCK_DATA_AUTOMATION`) | Serviço gerenciado multimodal; extrai texto estruturado, tabelas e gera descrições de figuras/gráficos sem prompt manual | Lotes de PDFs científicos com gráficos, figuras e tabelas em escala | Cobrado **por página** processada (ou imagem)* |
+| **Foundation Model Parser** (`BEDROCK_FOUNDATION_MODEL`) | Usa um FM multimodal (ex.: Claude/Nova) e permite **prompt customizado de extração** | Artigos com **equações/fórmulas** (pedir saída em Markdown + LaTeX) e layouts muito irregulares | Cobrado por **tokens de entrada e saída** do FM durante a ingestão |
+
+\* Nota de verificação: na documentação oficial (`kb-advanced-parsing.html`), a AWS confirma que BDA cobra por página/imagem e o FM parser cobra por tokens; o valor unitário exato de BDA por página não pôde ser extraído diretamente da página `aws.amazon.com/bedrock/pricing/` na consulta automatizada (referências de terceiros citam ~$0,010/página para standard output — confira sempre na [tabela oficial de preços do Bedrock](https://aws.amazon.com/bedrock/pricing/) antes de ingerir grandes volumes).
+
+> **Armadilha de custo confirmada na doc oficial da AWS**: quando você habilita **BDA** ou **Foundation Model** como parser em um *data source*, ele é aplicado a **todos os arquivos `.pdf` daquele data source**, mesmo PDFs só de texto. Para controlar custo, crie **um data source separado** apontando apenas para o prefixo S3 de artigos científicos (ex.: `artigos-ml/`) com parsing avançado, mantendo os demais prefixos (ex.: `cka/`, `aws-genai/`) no parser padrão gratuito.
+
+### 5.2 Estratégias de chunking e custo
+
+| Estratégia (`ChunkingConfiguration`) | Como funciona | Benefício para papers | Impacto de custo |
+| --- | --- | --- | --- |
+| **Hierárquico (`HIERARCHICAL`)** | Divide em chunks **pais** maiores e chunks **filhos** pequenos (com overlap); busca vetorial ocorre nos filhos, mas o **pai** é retornado ao LLM | Mantém o contexto completo de uma seção, experimento ou demonstração sem perder precisão na busca | Ingestão barata (embeddings dos filhos + armazenamento dos pais); custo de inferência um pouco maior porque envia o chunk pai ao LLM |
+| **Semântico (`SEMANTIC`)** | Usa o modelo de embeddings para medir similaridade entre sentenças e só quebra o chunk quando há mudança de assunto | Evita cortar argumentos, provas ou explicações de metodologia no meio de um parágrafo | **Maior custo e tempo na ingestão** (chamadas extras ao modelo de embeddings para calcular os pontos de quebra); sem custo extra em tempo de consulta |
+
+Observação oficial da AWS (`kb-chunking.html`): quando o conteúdo é processado em Markdown (inclusive saída de parsers avançados), a Knowledge Base tenta manter tabelas e figuras agrupadas no mesmo bloco de contexto durante o chunking.
+
+### 5.3 Metadados de citação (título, autores, DOI e página)
+
+Adicione metadados bibliográficos no arquivo irmão `<artigo>.pdf.metadata.json` no S3:
+
+```json
+{
+  "metadataAttributes": {
+    "colecao": "artigos-ml",
+    "titulo": "Attention Is All You Need",
+    "autores": "Vaswani et al.",
+    "ano": 2017,
+    "doi": "10.48550/arXiv.1706.03762"
+  }
+}
+```
+
+- **Número da página (`x-amz-bedrock-kb-document-page-number`)**: é um metadado reservado gerado automaticamente pela Bedrock Knowledge Base para PDFs quando **há chunking ativo** (com *No chunking*, o número de página não é gerado nem filtrável). *Atenção*: ao usar parsers avançados como BDA, valide após o primeiro *sync* se `x-amz-bedrock-kb-document-page-number` é preenchido no seu vector store ou se o parser retorna atributos próprios no `result.metadata()`.
+- Todos os atributos customizados (`titulo`, `autores`, `ano`, `doi`) chegam automaticamente em `Document.getMetadata()` via `BedrockKnowledgeBaseVectorStore.toDocument(...)`, permitindo montar citações acadêmicas completas sem alterar o pipeline do `QuestionAnswerAdvisor`.
+
+### 5.4 Fontes de artigos científicos de acesso aberto (*open-access*)
+
+Para montar coleções legais e reproduzíveis sem violar direitos autorais:
+
+- **[arXiv](https://arxiv.org/)**: preprints de acesso aberto em Ciência da Computação, IA/ML, Matemática e Física (fornece PDF e fonte LaTeX — útil para testes sem precisar de OCR em fórmulas).
+- **[PubMed Central (PMC)](https://pmc.ncbi.nlm.nih.gov/)**: acervo open-access de artigos biomédicos e ciências da vida mantido pelo NIH/NLM, com XML estruturado e PDFs.
+- **[Semantic Scholar](https://www.semanticscholar.org/)**: busca e API acadêmica com metadados de citação (DOI, autores, resumo) e links para PDFs open-access.
+- **OpenAlex** (`openalex.org`) e **DOAJ** (`doaj.org`): diretórios abertos de metadados bibliográficos e periódicos revisados por pares de acesso aberto *(URLs não verificadas via requisição automatizada por bloqueio HTTP 403 anti-bot; confira no navegador)*.
+
+---
+
+## 6. Observabilidade e métricas Micrometer
 
 ### O que o Spring AI 2.1.0 já entrega automaticamente (sem código extra)
 
@@ -327,25 +408,23 @@ Como o projeto já tem `spring-boot-starter-actuator` e `micrometer-registry-pro
 
 | Métrica | Tipo Micrometer | Tags (baixa cardinalidade) | Por que vale a pena |
 | --- | --- | --- | --- |
-| `tutor.perguntas.total` | `Counter` | `cert`, `resultado` (`respondida`, `sem_contexto`, `erro`) | Mede volume por certificação e taxa de perguntas sem resposta (sinal direto de lacunas na base ou threshold alto demais) |
-| `tutor.kb.documentos.recuperados` | `DistributionSummary` | `cert` | Mostra quantos chunks passaram no `similarityThreshold` por pergunta |
-| `tutor.kb.score.maximo` | `DistributionSummary` | `cert` | Ajuda a calibrar o `similarityThreshold` com base nos scores reais retornados pela Knowledge Base |
-| `tutor.kb.retrieval.duration` | `Timer` (opcional) | `cert` | Isola a latência pura da Knowledge Base caso precise separar do restante do `QuestionAnswerAdvisor` |
+| `tutor.perguntas.total` | `Counter` | `colecao`, `resultado` (`respondida`, `sem_contexto`, `erro`) | Mede volume por coleção e taxa de perguntas sem resposta (sinal direto de lacunas na base ou threshold alto demais) |
+| `tutor.kb.documentos.recuperados` | `DistributionSummary` | `colecao` | Mostra quantos chunks passaram no `similarityThreshold` por pergunta |
+| `tutor.kb.score.maximo` | `DistributionSummary` | `colecao` | Ajuda a calibrar o `similarityThreshold` com base nos scores reais retornados pela Knowledge Base |
+| `tutor.kb.retrieval.duration` | `Timer` (opcional) | `colecao` | Isola a latência pura da Knowledge Base caso precise separar do restante do `QuestionAnswerAdvisor` |
 
 Exemplo de registro no `TutorService` (injetando `io.micrometer.core.instrument.MeterRegistry`):
 
 ```java
-private void registrarMetricas(Certificacao cert, List<Document> documentos, String resultado) {
-    String codigoCert = cert.getCodigo();
-
+private void registrarMetricas(String colecao, List<Document> documentos, String resultado) {
     meterRegistry.counter(
             "tutor.perguntas.total",
-            "cert", codigoCert,
+            "colecao", colecao,
             "resultado", resultado
     ).increment();
 
     DistributionSummary.builder("tutor.kb.documentos.recuperados")
-            .tag("cert", codigoCert)
+            .tag("colecao", colecao)
             .register(meterRegistry)
             .record(documentos.size());
 
@@ -354,28 +433,30 @@ private void registrarMetricas(Certificacao cert, List<Document> documentos, Str
             .filter(Objects::nonNull)
             .max(Double::compareTo)
             .ifPresent(maxScore -> DistributionSummary.builder("tutor.kb.score.maximo")
-                    .tag("cert", codigoCert)
+                    .tag("colecao", colecao)
                     .register(meterRegistry)
                     .record(maxScore));
 }
 ```
 
-**Regra de ouro de cardinalidade no Prometheus**: nunca use o texto da pergunta, o caminho completo do arquivo S3 ou IDs de requisição como tag de métrica. Use apenas enums fechados (`cert`, `resultado`).
+**Regra de ouro de cardinalidade no Prometheus**: nunca use o texto da pergunta, o caminho completo do arquivo S3 ou um valor de `colecao` não validado como tag de métrica. Registre a tag `colecao` apenas após validar contra `tutor.colecoes`.
 
 ---
 
-## 6. Checklist de implementação da Fase 1
+## 7. Checklist de implementação da Fase 1
 
-1. Ajustar `application.yml` adicionando `temperature`, `max-tokens`, `top-k` e `similarity-threshold`.
-2. Criar `com.fabiano.rag.config.ChatClientConfig` configurando `QuestionAnswerAdvisor` (com `SearchRequest` vindo de `BedrockKnowledgeBaseVectorStoreProperties` e `PromptTemplate` em português), `ContextoObrigatorioAdvisor` e o bean `ChatClient`.
-3. Implementar `TutorService.responder(PerguntaRequestDTO)`:
-   - passar `QuestionAnswerAdvisor.FILTER_EXPRESSION` com `pergunta.cert().getCodigo()`;
-   - ler `ChatClientResponse`, extrair texto e fontes deduplicadas/normalizadas;
+1. Ajustar `application.yml` adicionando `temperature`, `max-tokens`, `top-k`, `similarity-threshold` e `tutor.colecoes`.
+2. Trocar `Certificacao` por validação contra `tutor.colecoes` (via `@ConfigurationProperties(prefix = "tutor")`) no DTO/serviço.
+3. Criar `com.fabiano.rag.config.ChatClientConfig` configurando `QuestionAnswerAdvisor` (com `SearchRequest` vindo de `BedrockKnowledgeBaseVectorStoreProperties` e `PromptTemplate` em português), `ContextoObrigatorioAdvisor` e o bean `ChatClient`.
+4. Implementar `TutorService.responder(PerguntaRequestDTO)`:
+   - validar `colecao` contra `tutor.colecoes` e passar `QuestionAnswerAdvisor.FILTER_EXPRESSION` com `"colecao == '" + colecao + "'"`;
+   - ler `ChatClientResponse`, extrair texto e fontes deduplicadas/normalizadas (incluindo `titulo`/`x-amz-bedrock-kb-document-page-number` quando presentes);
    - registrar métricas Micrometer (`tutor.perguntas.total`, `tutor.kb.documentos.recuperados`, `tutor.kb.score.maximo`).
-4. Escrever testes unitários (com `SimpleMeterRegistry` e mocks de `ChatClient` / `VectorStore`) cobrindo:
+5. Escrever testes unitários (com `SimpleMeterRegistry` e mocks de `ChatClient` / `VectorStore`) cobrindo:
    - resposta com fontes deduplicadas e sem prefixo `s3://<bucket>/`;
+   - rejeição de `colecao` fora da allowlist `tutor.colecoes` (prevenindo *filter injection*);
    - curto-circuito quando a KB não retorna documentos (garantindo zero chamadas ao `ChatModel` e incremento da métrica `resultado=sem_contexto`);
-   - envio correto do filtro `cert == '<codigo>'`.
+   - envio correto do filtro `colecao == '<codigo>'`.
 
 ---
 
@@ -389,5 +470,12 @@ private void registrarMetricas(Certificacao cert, List<Document> documentos, Str
 - [AWS — Amazon Bedrock Knowledge Bases](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html)
 - [AWS — Metadata Filtering in Bedrock Knowledge Bases](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-metadata-filtering.html)
 - [AWS — Ingest Metadata for Bedrock Knowledge Bases](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-ingest-metadata.html)
+- [AWS — Parsing Options for Your Data Source (Default, BDA, Foundation Models)](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-advanced-parsing.html)
+- [AWS — How Content Chunking Works (Fixed-size, Hierarchical, Semantic)](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html)
+- [AWS — Amazon Bedrock Data Automation](https://docs.aws.amazon.com/bedrock/latest/userguide/bda.html)
+- [AWS — `ParsingConfiguration` API Reference](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_ParsingConfiguration.html)
+- [AWS — `ChunkingConfiguration` API Reference](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_ChunkingConfiguration.html)
 - [AWS — Bedrock Agent Runtime `Retrieve` API Reference](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent-runtime_Retrieve.html)
+- [AWS — Amazon Bedrock Pricing](https://aws.amazon.com/bedrock/pricing/)
 - [AWS — Certified Generative AI Developer – Professional (AIP-C01)](https://aws.amazon.com/certification/certified-generative-ai-developer-professional/)
+- [arXiv](https://arxiv.org/) | [PubMed Central (PMC)](https://pmc.ncbi.nlm.nih.gov/) | [Semantic Scholar](https://www.semanticscholar.org/)
