@@ -27,6 +27,11 @@ tutor:
     - gail
     - mongodb
     - redis
+    - spring-boot
+    - juridico
+  busca:
+    top-k: ${TUTOR_BUSCA_TOP_K:4}
+    score-minimo: ${TUTOR_BUSCA_SCORE_MINIMO:0.7}
 
 management:
   endpoints:
