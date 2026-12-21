@@ -20,7 +20,7 @@ flowchart TB
         LLM["Modelo de chat<br/>Nova Micro"]
         CW["CloudWatch Logs"]
     end
-    CLI["Cliente HTTP"]
+    CLI["Navegador (static/index.html)<br/>ou Cliente HTTP"]
     PROM["Prometheus / Grafana<br/>(a fazer)"]
 
     TF -->|"1. cria recursos"| AWS
@@ -33,7 +33,7 @@ flowchart TB
     KB --> TITAN
     KB --> VEC
     KB --> CW
-    CLI -->|"4. pergunta"| APP
+    CLI -->|"4. GET / + GET /tutor/colecoes<br/>+ POST /tutor/perguntas"| APP
     APP -->|"5. busca trechos"| KB
     APP -->|"6. gera resposta"| LLM
     PROM -->|"coleta métricas"| APP
@@ -177,7 +177,9 @@ flowchart LR
 | Script de sync | Sempre que entra um documento novo | Execução manual | Pronto |
 | S3, Titan e S3 Vectors | Durante a importação dos documentos | AWS | Pronto, não provisionado |
 | `TutorProperties` + validador | Ao subir a app e a cada pergunta | Spring | Pronto |
-| `TutorController` + DTOs | A cada pergunta | Spring | Pronto |
+| `TutorController` + `ColecaoController` + DTOs | Ao carregar coleções e a cada pergunta | Spring | Pronto |
+| `CabecalhosSegurancaFilter` | Em todas as respostas HTTP (CSP, `nosniff`, `no-referrer`) | Spring | Pronto |
+| Interface web estática (`src/main/resources/static/`) | Acesso via navegador em `http://127.0.0.1:8080/` | Frontend (HTML/CSS/ES modules) | Pronto |
 | `ChatClientConfig` + `TutorService` | A cada pergunta válida | Fase 1 | A fazer |
 | Guardrails | Antes e depois do modelo | Fase 2 | A fazer |
 | Segurança do endpoint (chave de API, limite de chamadas) | A cada pergunta | A decidir | A fazer |

@@ -49,12 +49,15 @@ O fluxo detalhado de cada componente está em [`docs/arquitetura.md`](docs/arqui
 │   ├── port/           # contratos de armazenamento e importação
 │   ├── advisor/        # ContextoObrigatorioAdvisor: responde "não encontrei" sem chamar o modelo
 │   ├── config/         # ChatClient + RAG, coleções permitidas, parâmetros da busca
-│   ├── controller/     # perguntas, documentos e importações
+│   ├── controller/     # perguntas, coleções, documentos e importações
 │   ├── dto/            # request e response
 │   ├── exception/      # tratamento central de erros (RFC 9457 / ProblemDetail)
+│   ├── filter/         # CabecalhosSegurancaFilter: CSP, X-Content-Type-Options e Referrer-Policy
 │   ├── service/        # TutorService e DocumentoService
 │   └── validation/     # @ColecaoPermitida
-├── src/main/resources/application.yml
+├── src/main/resources/
+│   ├── application.yml
+│   └── static/         # interface web estática (HTML, CSS e módulos ES sem dependências)
 ├── infra/terraform/    # S3, S3 Vectors, Knowledge Base, IAM e logs
 ├── scripts/            # sync-knowledge-base.sh: envia documentos e inicia a ingestão
 └── docs/               # arquitetura e guias de estudo (fase 1 e fase 2)
@@ -159,7 +162,11 @@ O GET retorna 204 sem histórico ou 200 com a última importação de toda a fon
 
 O serviço remove diretórios e pontos iniciais, substitui sequências de dois ou mais pontos e caracteres fora de `[A-Za-z0-9._-]` por hífen e rejeita nomes acima de 200 caracteres após a limpeza. Nomes que resultam na mesma chave na coleção substituem a versão atual. Use nomes distintos.
 
-### 6. Fazer uma pergunta
+### 6. Interface web
+
+Com a aplicação rodando, abra `http://127.0.0.1:8080/` no navegador. A página carrega as coleções configuradas de `GET /tutor/colecoes`, envia perguntas para `POST /tutor/perguntas`, formata a resposta com segurança (sem HTML inline) e lista as fontes citadas.
+
+### 7. Fazer uma pergunta pela linha de comando
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/tutor/perguntas \
@@ -266,6 +273,7 @@ Os documentos originais continuam na sua máquina.
 - A aplicação escuta só em `127.0.0.1`. O endpoint **ainda não tem autenticação nem limite de requisições**: não exponha a aplicação na rede antes de adicionar esses controles.
 - Bucket de documentos privado, criptografado e acessível só por HTTPS. A Knowledge Base usa uma role IAM de privilégio mínimo.
 - A coleção é validada contra uma lista permitida antes de virar filtro de busca.
+- Todas as respostas incluem `Content-Security-Policy` restritiva (`script-src 'self'`, `style-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff` e `Referrer-Policy: no-referrer`; a interface web renderiza respostas do modelo apenas via nós DOM seguros (`createTextNode`/`textContent`), sem `innerHTML`.
 - Não envie documentos com dados pessoais ou sigilosos (LGPD); prefira conteúdo público ou anonimizado.
 
 ## Roadmap

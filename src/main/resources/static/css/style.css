@@ -1,0 +1,328 @@
+:root {
+    --cor-fundo: #f4f6f9;
+    --cor-superficie: #ffffff;
+    --cor-borda: #d6dce5;
+    --cor-texto: #1b2430;
+    --cor-texto-secundario: #4b5a6c;
+    --cor-primaria: #1d4ed8;
+    --cor-primaria-hover: #1e40af;
+    --cor-foco: #2563eb;
+    --cor-erro-fundo: #fef2f2;
+    --cor-erro-borda: #f8b4b4;
+    --cor-erro-texto: #991b1b;
+    --cor-aviso-fundo: #fffbeb;
+    --cor-aviso-borda: #fcd34d;
+    --cor-aviso-texto: #92400e;
+    --cor-codigo-fundo: #eef2f7;
+    --raio: 10px;
+    --sombra: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--cor-fundo);
+    color: var(--cor-texto);
+    line-height: 1.6;
+}
+
+.pagina {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 3rem;
+}
+
+.cabecalho {
+    margin-bottom: 1.5rem;
+}
+
+.cabecalho h1 {
+    margin: 0 0 0.35rem;
+    font-size: 1.85rem;
+    letter-spacing: -0.02em;
+}
+
+.subtitulo {
+    margin: 0;
+    color: var(--cor-texto-secundario);
+    font-size: 0.98rem;
+}
+
+.conteudo {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.cartao {
+    background-color: var(--cor-superficie);
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    padding: 1.5rem;
+    box-shadow: var(--sombra);
+}
+
+.titulo-secao {
+    margin: 0 0 1rem;
+    font-size: 1.15rem;
+}
+
+.formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.campo label {
+    font-weight: 600;
+    font-size: 0.94rem;
+}
+
+.campo select,
+.campo textarea {
+    width: 100%;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--cor-borda);
+    border-radius: 8px;
+    font: inherit;
+    color: var(--cor-texto);
+    background-color: var(--cor-superficie);
+}
+
+.campo textarea {
+    resize: vertical;
+    min-height: 110px;
+}
+
+.campo select:focus-visible,
+.campo textarea:focus-visible,
+.botao-primario:focus-visible,
+.botao-secundario:focus-visible {
+    outline: 3px solid var(--cor-foco);
+    outline-offset: 2px;
+}
+
+.campo select:disabled,
+.campo textarea:disabled {
+    background-color: var(--cor-fundo);
+    color: var(--cor-texto-secundario);
+    cursor: not-allowed;
+}
+
+.rodape-campo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.85rem;
+    color: var(--cor-texto-secundario);
+}
+
+.contador-limite {
+    color: var(--cor-erro-texto);
+    font-weight: 600;
+}
+
+.acoes {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.botao-primario,
+.botao-secundario {
+    border-radius: 8px;
+    padding: 0.65rem 1.35rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.botao-primario {
+    border: none;
+    background-color: var(--cor-primaria);
+    color: #ffffff;
+}
+
+.botao-primario:hover:not(:disabled) {
+    background-color: var(--cor-primaria-hover);
+}
+
+.botao-primario:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.botao-secundario {
+    margin-top: 0.75rem;
+    border: 1px solid var(--cor-erro-borda);
+    background-color: var(--cor-superficie);
+    color: var(--cor-erro-texto);
+}
+
+.botao-secundario:hover {
+    background-color: var(--cor-fundo);
+}
+
+.cartao-erro {
+    background-color: var(--cor-erro-fundo);
+    border-color: var(--cor-erro-borda);
+    color: var(--cor-erro-texto);
+}
+
+.titulo-erro {
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
+}
+
+.detalhe-erro {
+    margin: 0;
+    font-size: 0.95rem;
+}
+
+.lista-erros {
+    margin: 0.6rem 0 0;
+    padding-left: 1.25rem;
+    font-size: 0.94rem;
+}
+
+.carregando {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    color: var(--cor-texto-secundario);
+    font-weight: 500;
+}
+
+.spinner {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 3px solid var(--cor-borda);
+    border-top-color: var(--cor-primaria);
+    border-radius: 50%;
+    animation: girar 0.8s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes girar {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.texto-resposta p {
+    margin: 0 0 0.85rem;
+}
+
+.texto-resposta p:last-child {
+    margin-bottom: 0;
+}
+
+.texto-resposta h3,
+.texto-resposta h4 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.04rem;
+}
+
+.texto-resposta ul,
+.texto-resposta ol {
+    margin: 0 0 0.9rem;
+    padding-left: 1.4rem;
+}
+
+.texto-resposta li {
+    margin-bottom: 0.3rem;
+}
+
+.texto-resposta code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    background-color: var(--cor-codigo-fundo);
+    padding: 0.12rem 0.35rem;
+    border-radius: 4px;
+}
+
+.texto-resposta pre {
+    margin: 0.75rem 0 0.95rem;
+    padding: 0.85rem 1rem;
+    background-color: var(--cor-codigo-fundo);
+    border-radius: 8px;
+    overflow-x: auto;
+}
+
+.texto-resposta pre code {
+    padding: 0;
+    background: transparent;
+}
+
+.bloco-fontes {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--cor-borda);
+}
+
+.titulo-fontes {
+    margin: 0 0 0.6rem;
+    font-size: 0.98rem;
+    color: var(--cor-texto-secundario);
+}
+
+.lista-fontes {
+    margin: 0;
+    padding-left: 1.25rem;
+    font-size: 0.94rem;
+}
+
+.lista-fontes li {
+    margin-bottom: 0.25rem;
+}
+
+.aviso-sem-fontes {
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--cor-aviso-borda);
+    background-color: var(--cor-aviso-fundo);
+    color: var(--cor-aviso-texto);
+    font-size: 0.94rem;
+}
+
+@media (max-width: 640px) {
+    .pagina {
+        padding: 1.25rem 0.9rem 2rem;
+    }
+
+    .cartao {
+        padding: 1.15rem;
+    }
+
+    .acoes {
+        justify-content: stretch;
+    }
+
+    .botao-primario {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation: none;
+    }
+}
