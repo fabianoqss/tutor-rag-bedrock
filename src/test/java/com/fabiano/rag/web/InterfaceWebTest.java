@@ -15,7 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "spring.ai.vectorstore.bedrock-knowledge-base.knowledge-base-id=test-kb")
+@SpringBootTest(properties = {
+        "BEDROCK_KNOWLEDGE_BASE_ID=test-kb",
+        "BEDROCK_DATA_SOURCE_ID=test-source",
+        "TUTOR_DOCUMENTOS_BUCKET=test-bucket"
+})
 @AutoConfigureMockMvc
 class InterfaceWebTest {
 
