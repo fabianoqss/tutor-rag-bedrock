@@ -27,14 +27,14 @@ while IFS= read -r -d '' file; do
   existing_metadata="${file}.metadata.json"
   metadata="$tmp_dir/metadata.json"
   if [[ -f "$existing_metadata" ]]; then
-    existing_collection="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["metadataAttributes"]["colecao"]["value"])' "$existing_metadata")"
+    existing_collection="$(python3 -I -c 'import json,sys; v=json.load(open(sys.argv[1]))["metadataAttributes"]["colecao"]; print(v["value"]["stringValue"] if isinstance(v, dict) else v)' "$existing_metadata")"
     if [[ "$existing_collection" != "$collection" ]]; then
       printf 'Metadados de %s declaram colecao=%s, mas o argumento é %s.\n' "$file" "$existing_collection" "$collection" >&2
       exit 2
     fi
     cp -- "$existing_metadata" "$metadata"
   else
-    printf '{"metadataAttributes":{"colecao":{"value":"%s","type":"STRING"}}}\n' "$collection" > "$metadata"
+    printf '{"metadataAttributes":{"colecao":"%s"}}\n' "$collection" > "$metadata"
   fi
   aws s3 cp "$file" "s3://${bucket}/${key}"
   aws s3 cp "$metadata" "s3://${bucket}/${key}.metadata.json"
