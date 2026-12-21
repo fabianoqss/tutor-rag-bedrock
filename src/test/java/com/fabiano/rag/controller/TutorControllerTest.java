@@ -4,12 +4,14 @@ import com.fabiano.rag.config.TutorProperties;
 import com.fabiano.rag.dto.request.PerguntaRequestDTO;
 import com.fabiano.rag.dto.response.RespostaResponseDTO;
 import com.fabiano.rag.service.TutorService;
+import com.fabiano.rag.support.MeterRegistryTestConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -25,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(TutorController.class)
 @EnableConfigurationProperties(TutorProperties.class)
+@Import(MeterRegistryTestConfig.class)
 @TestPropertySource(properties = "tutor.colecoes=cka,artigos-ml")
 class TutorControllerTest {
 
