@@ -1,6 +1,6 @@
 # Infraestrutura da Knowledge Base
 
-Usa `hashicorp/aws` na série 6; a versão exata selecionada está fixada em `.terraform.lock.hcl`. A infraestrutura cria bucket S3 privado, criptografado, versionado, com bloqueio TLS e expiração de versões antigas em 7 dias; S3 Vectors; Knowledge Base com logs de ingestão no CloudWatch por 14 dias. O script aceita prefixos `cka`, `aws-genai`, `pmle`, `agentic-architect`, `gail`, `mongodb` e `redis`.
+Usa `hashicorp/aws` na série 6; a versão exata selecionada está fixada em `.terraform.lock.hcl`. A infraestrutura cria bucket S3 privado, criptografado, versionado, com exigência de TLS e expiração de versões antigas em 7 dias; S3 Vectors; Knowledge Base com logs de ingestão no CloudWatch por 14 dias. O script aceita coleções de até 50 caracteres no formato `^[a-z0-9]+(-[a-z0-9]+)*$`, como `cka`, `aws-genai` e `artigos-ml`. A API só aceita coleções cadastradas em `tutor.colecoes`.
 
 Configure `infra/terraform/terraform.tfvars` local com nomes globais únicos para `documents_bucket_name` e `vector_bucket_name`. Docker substitui a instalação local do Terraform:
 
@@ -13,7 +13,7 @@ docker run --rm -v "$PWD/infra/terraform:/workspace" -w /workspace hashicorp/ter
 docker run --rm -v "$PWD/infra/terraform:/workspace" -w /workspace hashicorp/terraform:1.11.4 destroy
 ```
 
-O output `knowledge_base_id` deve ser fornecido como `BEDROCK_KNOWLEDGE_BASE_ID`. Envie documentos e inicie a ingestão:
+Configure `BEDROCK_KNOWLEDGE_BASE_ID`, `BEDROCK_DATA_SOURCE_ID` e `TUTOR_DOCUMENTOS_BUCKET` com as saídas `knowledge_base_id`, `data_source_id` e `documents_bucket_name`, respectivamente. Veja o [upload pela API](../README.md#5-enviar-um-documento-pela-api). Envie documentos e inicie a ingestão:
 
 ```bash
 scripts/sync-knowledge-base.sh artigos-ml ./documentos/ml

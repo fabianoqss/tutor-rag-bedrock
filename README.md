@@ -10,7 +10,7 @@ Também é um projeto de estudo para a certificação **AWS Certified Generative
 
 ```mermaid
 flowchart LR
-    DOCS["Seus documentos<br/>PDF, MD"] -->|"script de sync"| S3["S3<br/>uma pasta por coleção"]
+    DOCS["Seus documentos<br/>PDF, MD, TXT"] -->|"API ou script"| S3["S3<br/>uma pasta por coleção"]
     S3 -->|"ingestão"| KB["Bedrock<br/>Knowledge Base"]
     KB -->|"trechos + vetores"| VEC[("S3 Vectors")]
 
@@ -44,12 +44,15 @@ O fluxo detalhado de cada componente está em [`docs/arquitetura.md`](docs/arqui
 ```
 .
 ├── src/main/java/com/fabiano/rag
+│   ├── adapter/aws/    # armazenamento S3 e importação Bedrock
+│   ├── domain/model/   # documento, envio e importação
+│   ├── port/           # contratos de armazenamento e importação
 │   ├── advisor/        # ContextoObrigatorioAdvisor: responde "não encontrei" sem chamar o modelo
 │   ├── config/         # ChatClient + RAG, coleções permitidas, parâmetros da busca
-│   ├── controller/     # endpoint REST POST /tutor/perguntas
+│   ├── controller/     # perguntas, documentos e importações
 │   ├── dto/            # request e response
 │   ├── exception/      # tratamento central de erros (RFC 9457 / ProblemDetail)
-│   ├── service/        # TutorService: filtro por coleção, fontes e métricas
+│   ├── service/        # TutorService e DocumentoService
 │   └── validation/     # @ColecaoPermitida
 ├── src/main/resources/application.yml
 ├── infra/terraform/    # S3, S3 Vectors, Knowledge Base, IAM e logs
@@ -93,9 +96,9 @@ terraform -chdir=infra/terraform apply
 terraform -chdir=infra/terraform output knowledge_base_id
 ```
 
-Guarde o `knowledge_base_id`: a aplicação precisa dele. Mais detalhes em [`infra/README.md`](infra/README.md).
+A aplicação usa três saídas do Terraform, listadas na etapa 4. Mais detalhes em [`infra/README.md`](infra/README.md).
 
-### 3. Enviar documentos
+### 3. Enviar documentos pelo script (opcional se usar a API)
 
 Mantenha os documentos **fora do repositório**, uma pasta por coleção:
 
@@ -125,12 +128,38 @@ PDFs precisam ter texto selecionável. PDFs escaneados (imagem) exigem *advanced
 ### 4. Subir a aplicação
 
 ```bash
-BEDROCK_KNOWLEDGE_BASE_ID=<knowledge_base_id> ./mvnw spring-boot:run
+export BEDROCK_KNOWLEDGE_BASE_ID="$(terraform -chdir=infra/terraform output -raw knowledge_base_id)"
+export BEDROCK_DATA_SOURCE_ID="$(terraform -chdir=infra/terraform output -raw data_source_id)"
+export TUTOR_DOCUMENTOS_BUCKET="$(terraform -chdir=infra/terraform output -raw documents_bucket_name)"
+./mvnw spring-boot:run
 ```
 
-Na IDE, rode `RagApplication` com a variável de ambiente `BEDROCK_KNOWLEDGE_BASE_ID`. A aplicação escuta apenas em `http://127.0.0.1:8080`.
+Na IDE, rode `RagApplication` com as três variáveis de ambiente acima. A aplicação escuta apenas em `http://127.0.0.1:8080`.
 
-### 5. Fazer uma pergunta
+### 5. Enviar um documento pela API
+
+Escolha uma coleção existente em `tutor.colecoes`. Envie um único campo multipart `arquivo` com PDF, MD ou TXT não vazio de até 50 MB. A requisição inteira pode ter até 51 MB. O PDF precisa começar com `%PDF-`.
+
+```bash
+curl -i -F "arquivo=@$HOME/tutor-rag-documentos/spring-boot/guia.pdf" http://127.0.0.1:8080/tutor/colecoes/spring-boot/documentos
+curl -i http://127.0.0.1:8080/tutor/importacoes/atual
+```
+
+O POST retorna 202 quando a importação começa. Exemplo de resposta
+
+```json
+{"colecao":"spring-boot","documento":"guia.pdf","importacaoId":"abc"}
+```
+
+O GET retorna 204 sem histórico ou 200 com a última importação de toda a fonte. Confira o ID antes de atribuir o resultado ao envio. Exemplo
+
+```json
+{"id":"abc","status":"COMPLETE","iniciadaEm":"2026-12-21T12:00:00Z","documentosAnalisados":1,"documentosIndexados":1,"documentosComFalha":0}
+```
+
+O serviço remove diretórios e pontos iniciais, substitui sequências de dois ou mais pontos e caracteres fora de `[A-Za-z0-9._-]` por hífen e rejeita nomes acima de 200 caracteres após a limpeza. Nomes que resultam na mesma chave na coleção substituem a versão atual. Use nomes distintos.
+
+### 6. Fazer uma pergunta
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/tutor/perguntas \
@@ -160,6 +189,8 @@ Quando os documentos não tratam do assunto:
 
 | Variável de ambiente | Padrão | Para que serve |
 |---|---|---|
+| `TUTOR_DOCUMENTOS_BUCKET` | — (obrigatória) | Bucket de documentos |
+| `BEDROCK_DATA_SOURCE_ID` | — (obrigatória) | Fonte de dados da Knowledge Base |
 | `BEDROCK_KNOWLEDGE_BASE_ID` | — (obrigatória) | ID da Knowledge Base criada pelo Terraform |
 | `AWS_REGION` | `us-east-2` | Região do Bedrock e da Knowledge Base |
 | `BEDROCK_CHAT_MODEL` | `us.amazon.nova-micro-v1:0` | Modelo que escreve as respostas |
@@ -178,6 +209,9 @@ Os erros seguem o formato `ProblemDetail` (RFC 9457) e nunca expõem mensagens i
 | Situação | Status |
 |---|---|
 | Pergunta vazia, longa demais ou coleção não configurada | 400 (com a lista de campos inválidos) |
+| Documento ausente, inválido ou coleção desconhecida | 400 |
+| Importação em andamento após armazenamento. Aguarde e reenvie para iniciar nova sincronização | 409 |
+| Limite multipart excedido | 413 |
 | JSON inválido | 400 |
 | Bedrock limitou as requisições | 429 |
 | Bedrock recusou a requisição (permissão, modelo) | 502 |
@@ -199,6 +233,8 @@ Métricas principais:
 |---|---|
 | `tutor_perguntas_total{colecao, resultado}` | Perguntas por coleção, com contexto (`com_contexto`) ou sem (`sem_contexto`) |
 | `tutor_kb_documentos_recuperados` | Trechos usados por pergunta |
+| `tutor_documentos_enviados_total{colecao, extensao}` | Documentos armazenados, inclusive antes de um conflito |
+| `tutor_importacoes_iniciadas_total` | Importações iniciadas pela API |
 | `tutor_erros_total{tipo}` | Erros devolvidos pela API, por tipo |
 | `gen_ai_client_token_usage_total` | Tokens de entrada e saída (custo do modelo) |
 
@@ -225,6 +261,8 @@ Os documentos originais continuam na sua máquina.
 ## Segurança
 
 - Credenciais apenas pelo perfil AWS local, nunca no código.
+- Para o upload e a consulta, restrinja o perfil da aplicação a `s3:PutObject` nos prefixos permitidos e `bedrock:StartIngestionJob` e `bedrock:ListIngestionJobs` na base usada. Mantenha as permissões de consulta e de geração do tutor.
+- Use apenas documentos confiáveis. A verificação de extensão e assinatura não detecta conteúdo malicioso. Antes de disponibilizar o upload a navegadores, proteja também contra requisições de outros sites (CSRF).
 - A aplicação escuta só em `127.0.0.1`. O endpoint **ainda não tem autenticação nem limite de requisições**: não exponha a aplicação na rede antes de adicionar esses controles.
 - Bucket de documentos privado, criptografado e acessível só por HTTPS. A Knowledge Base usa uma role IAM de privilégio mínimo.
 - A coleção é validada contra uma lista permitida antes de virar filtro de busca.

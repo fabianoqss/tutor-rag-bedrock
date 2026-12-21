@@ -7,7 +7,7 @@ Fluxo de cada componente do sistema e como ele é usado. Itens marcados com **(a
 ```mermaid
 flowchart TB
     subgraph Local["Máquina local"]
-        DOCS["Documentos<br/>PDF, MD"]
+        DOCS["Documentos<br/>PDF, MD, TXT"]
         SYNC["scripts/sync-knowledge-base.sh"]
         TF["infra/terraform"]
         APP["Aplicação Spring Boot"]
@@ -26,6 +26,9 @@ flowchart TB
     TF -->|"1. cria recursos"| AWS
     DOCS --> SYNC -->|"2. envia + metadados"| S3
     SYNC -->|"3. inicia ingestão"| KB
+    CLI -->|"multipart"| APP
+    APP -->|"metadados e documento"| S3
+    APP -->|"inicia e consulta importação"| KB
     KB --> S3
     KB --> TITAN
     KB --> VEC
@@ -79,6 +82,16 @@ sequenceDiagram
     KB->>VEC: grava vetor + texto + colecao
     KB->>CW: log de sucesso ou falha por arquivo
 ```
+
+### Upload pela API
+
+`DocumentoController` recebe o arquivo e usa `DocumentoRequestDTO` para criar um `Documento` com fluxo de leitura reaberto a cada tentativa. `DocumentoService` verifica a coleção em `TutorProperties`, tamanho, nome, extensão e assinatura PDF antes de acessar as portas.
+
+1. `ArmazenamentoDeDocumentos` usa `ArmazenamentoS3`. Jackson gera `{"metadataAttributes":{"colecao":"cka"}}` para o exemplo `cka`. O adaptador grava `cka/guia.pdf.metadata.json` antes de transmitir `cka/guia.pdf`, reduzindo o risco de uma sincronização concorrente ler um arquivo sem filtro.
+2. `ImportacaoDeDocumentos` usa `ImportacaoBedrock` para iniciar a sincronização. O POST retorna 202 com o ID. As gravações e o início da importação são independentes. Uma falha pode deixar apenas metadados ou um documento aguardando sincronização. Um conflito retorna 409 e não agenda nova tentativa.
+3. O GET consulta um resumo por ordem decrescente de início. Soma documentos novos e modificados indexados, usa zero para contadores pendentes e omite motivos de falha que possam identificar o bucket.
+
+`DocumentosProperties` exige bucket, base e fonte na inicialização. `AwsDocumentosConfig` compartilha a região da busca e usa a cadeia padrão de credenciais. O serviço registra coleção, nome sanitizado e tamanho, sem conteúdo. Os contadores `tutor.documentos.enviados` e `tutor.importacoes.iniciadas` distinguem armazenamento de início da importação.
 
 ## 3. Inicialização da aplicação
 
