@@ -46,12 +46,15 @@ O fluxo detalhado de cada componente está em [`docs/arquitetura.md`](docs/arqui
 ├── src/main/java/com/fabiano/rag
 │   ├── advisor/        # ContextoObrigatorioAdvisor: responde "não encontrei" sem chamar o modelo
 │   ├── config/         # ChatClient + RAG, coleções permitidas, parâmetros da busca
-│   ├── controller/     # endpoint REST POST /tutor/perguntas
+│   ├── controller/     # endpoints REST POST /tutor/perguntas e GET /tutor/colecoes
 │   ├── dto/            # request e response
 │   ├── exception/      # tratamento central de erros (RFC 9457 / ProblemDetail)
+│   ├── filter/         # CabecalhosSegurancaFilter: CSP, X-Content-Type-Options e Referrer-Policy
 │   ├── service/        # TutorService: filtro por coleção, fontes e métricas
 │   └── validation/     # @ColecaoPermitida
-├── src/main/resources/application.yml
+├── src/main/resources/
+│   ├── application.yml
+│   └── static/         # interface web estática (HTML, CSS e módulos ES sem dependências)
 ├── infra/terraform/    # S3, S3 Vectors, Knowledge Base, IAM e logs
 ├── scripts/            # sync-knowledge-base.sh: envia documentos e inicia a ingestão
 └── docs/               # arquitetura e guias de estudo (fase 1 e fase 2)
@@ -130,7 +133,11 @@ BEDROCK_KNOWLEDGE_BASE_ID=<knowledge_base_id> ./mvnw spring-boot:run
 
 Na IDE, rode `RagApplication` com a variável de ambiente `BEDROCK_KNOWLEDGE_BASE_ID`. A aplicação escuta apenas em `http://127.0.0.1:8080`.
 
-### 5. Fazer uma pergunta
+### 5. Interface web
+
+Com a aplicação rodando, abra `http://127.0.0.1:8080/` no navegador. A página carrega as coleções configuradas de `GET /tutor/colecoes`, envia perguntas para `POST /tutor/perguntas`, formata a resposta com segurança (sem HTML inline) e lista as fontes citadas.
+
+### 6. Fazer uma pergunta pela linha de comando
 
 ```bash
 curl -s -X POST http://127.0.0.1:8080/tutor/perguntas \
@@ -228,6 +235,7 @@ Os documentos originais continuam na sua máquina.
 - A aplicação escuta só em `127.0.0.1`. O endpoint **ainda não tem autenticação nem limite de requisições**: não exponha a aplicação na rede antes de adicionar esses controles.
 - Bucket de documentos privado, criptografado e acessível só por HTTPS. A Knowledge Base usa uma role IAM de privilégio mínimo.
 - A coleção é validada contra uma lista permitida antes de virar filtro de busca.
+- Todas as respostas incluem `Content-Security-Policy` restritiva (`script-src 'self'`, `style-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff` e `Referrer-Policy: no-referrer`; a interface web renderiza respostas do modelo apenas via nós DOM seguros (`createTextNode`/`textContent`), sem `innerHTML`.
 - Não envie documentos com dados pessoais ou sigilosos (LGPD); prefira conteúdo público ou anonimizado.
 
 ## Roadmap
