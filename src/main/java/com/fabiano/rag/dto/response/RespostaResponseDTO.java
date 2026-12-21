@@ -4,10 +4,10 @@ import java.util.List;
 
 public record RespostaResponseDTO(
         String resposta,
-        List<String> fontes
+        List<FonteResponseDTO> fontes
 ) {
 
     public RespostaResponseDTO {
-        fontes = List.copyOf(fontes);
+        fontes = fontes == null ? List.of() : List.copyOf(fontes);
     }
 }

@@ -2,6 +2,7 @@ package com.fabiano.rag.controller;
 
 import com.fabiano.rag.config.TutorProperties;
 import com.fabiano.rag.dto.request.PerguntaRequestDTO;
+import com.fabiano.rag.dto.response.FonteResponseDTO;
 import com.fabiano.rag.dto.response.RespostaResponseDTO;
 import com.fabiano.rag.service.TutorService;
 import com.fabiano.rag.support.MeterRegistryTestConfig;
@@ -41,7 +42,7 @@ class TutorControllerTest {
     void deveResponderPerguntaComFontes() throws Exception {
         var pergunta = new PerguntaRequestDTO("O que é atenção em transformers?", "artigos-ml");
         given(tutorService.responder(pergunta))
-                .willReturn(new RespostaResponseDTO("Mecanismo que pondera tokens.", List.of("artigos-ml/attention.pdf")));
+                .willReturn(new RespostaResponseDTO("Mecanismo que pondera tokens.", List.of(new FonteResponseDTO("attention.pdf", 3))));
 
         mockMvc.perform(post("/tutor/perguntas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -50,7 +51,8 @@ class TutorControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resposta").value("Mecanismo que pondera tokens."))
-                .andExpect(jsonPath("$.fontes[0]").value("artigos-ml/attention.pdf"));
+                .andExpect(jsonPath("$.fontes[0].documento").value("attention.pdf"))
+                .andExpect(jsonPath("$.fontes[0].pagina").value(3));
     }
 
     @Test
