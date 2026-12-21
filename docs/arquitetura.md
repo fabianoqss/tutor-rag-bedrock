@@ -12,7 +12,7 @@ flowchart TB
         TF["infra/terraform"]
         APP["Aplicação Spring Boot"]
     end
-    subgraph AWS["AWS us-east-1"]
+    subgraph AWS["AWS us-east-2"]
         S3["S3 documentos"]
         KB["Bedrock Knowledge Base"]
         TITAN["Titan Embeddings V2"]

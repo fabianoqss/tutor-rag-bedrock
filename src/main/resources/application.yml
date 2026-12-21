@@ -7,7 +7,7 @@ spring:
   ai:
     bedrock:
       aws:
-        region: ${AWS_REGION:us-east-1}
+        region: ${AWS_REGION:us-east-2}
       converse:
         chat:
           model: ${BEDROCK_CHAT_MODEL:us.amazon.nova-micro-v1:0}
@@ -15,7 +15,7 @@ spring:
           temperature: ${BEDROCK_TEMPERATURE:0.1}
     vectorstore:
       bedrock-knowledge-base:
-        region: ${AWS_REGION:us-east-1}
+        region: ${AWS_REGION:us-east-2}
         knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}
 
 tutor:
