@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tutor RAG</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+    <div class="pagina">
+        <header class="cabecalho">
+            <h1>Tutor RAG</h1>
+            <p class="subtitulo">Faça perguntas sobre os documentos de uma coleção e receba respostas com as fontes citadas.</p>
+        </header>
+
+        <main class="conteudo">
+            <section id="secao-upload" class="cartao secao-upload" aria-label="Envio de documentos" hidden></section>
+
+            <section id="secao-pergunta" class="cartao" aria-labelledby="titulo-pergunta">
+                <h2 id="titulo-pergunta" class="titulo-secao">Nova pergunta</h2>
+
+                <form id="formulario-pergunta" class="formulario" novalidate>
+                    <div class="campo">
+                        <label for="colecao">Coleção</label>
+                        <select id="colecao" name="colecao" required disabled>
+                            <option value="">Carregando coleções...</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="pergunta">Pergunta</label>
+                        <textarea
+                            id="pergunta"
+                            name="pergunta"
+                            rows="4"
+                            maxlength="2000"
+                            required
+                            aria-describedby="contador-caracteres dica-atalho"
+                            placeholder="Digite sua pergunta sobre os documentos desta coleção..."
+                        ></textarea>
+                        <div class="rodape-campo">
+                            <span id="dica-atalho" class="dica">Ctrl+Enter para enviar</span>
+                            <span id="contador-caracteres" class="contador">0 / 2000</span>
+                        </div>
+                    </div>
+
+                    <div class="acoes">
+                        <button id="botao-perguntar" type="submit" class="botao-primario" disabled>Perguntar</button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="secao-erro" class="cartao cartao-erro" role="alert" aria-live="assertive" hidden></section>
+
+            <section id="secao-resposta" class="cartao cartao-resposta" aria-live="polite" aria-busy="false" hidden>
+                <div id="estado-carregando" class="carregando" hidden>
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Consultando documentos e gerando resposta...</span>
+                </div>
+
+                <div id="conteudo-resposta" hidden>
+                    <h2 class="titulo-secao">Resposta</h2>
+                    <div id="texto-resposta" class="texto-resposta"></div>
+
+                    <div id="bloco-fontes" class="bloco-fontes">
+                        <h3 class="titulo-fontes">Fontes</h3>
+                        <ul id="lista-fontes" class="lista-fontes"></ul>
+                        <p id="aviso-sem-fontes" class="aviso-sem-fontes" hidden>Esta resposta não veio dos documentos desta coleção.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
