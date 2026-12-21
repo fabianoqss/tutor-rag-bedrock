@@ -56,7 +56,7 @@ spring:
   ai:
     bedrock:
       aws:
-        region: ${AWS_REGION:us-east-1}
+        region: ${AWS_REGION:us-east-2}
       converse:
         chat:
           model: ${BEDROCK_CHAT_MODEL:us.amazon.nova-micro-v1:0}
@@ -64,7 +64,7 @@ spring:
           max-tokens: ${BEDROCK_MAX_TOKENS:1024}
     vectorstore:
       bedrock-knowledge-base:
-        region: ${AWS_REGION:us-east-1}
+        region: ${AWS_REGION:us-east-2}
         knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}
         top-k: ${BEDROCK_KB_TOP_K:5}
         similarity-threshold: ${BEDROCK_KB_SIMILARITY_THRESHOLD:0.5}
