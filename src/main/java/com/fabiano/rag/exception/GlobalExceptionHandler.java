@@ -14,9 +14,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.exception.SdkServiceException;
+import software.amazon.awssdk.services.bedrockagent.model.ConflictException;
 
 import java.util.List;
 import java.util.Map;
@@ -55,6 +57,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "O corpo da requisição está ausente ou não é um JSON válido."));
     }
 
+    @ExceptionHandler(DocumentoInvalidoException.class)
+    public ResponseEntity<ProblemDetail> tratarDocumentoInvalido(DocumentoInvalidoException ex) {
+        registrarErro(TipoErro.DOCUMENTO_INVALIDO);
+        return resposta(HttpStatus.BAD_REQUEST, "Documento inválido", ex.getMessage());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        registrarErro(TipoErro.ARQUIVO_GRANDE);
+        return ResponseEntity.status(413).body(problema(HttpStatus.CONTENT_TOO_LARGE, "Arquivo grande demais",
+                "Limite de 50 MB por arquivo e 51 MB por requisição."));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ProblemDetail> tratarConflito(ConflictException ex) {
+        registrarErro(TipoErro.IMPORTACAO_EM_ANDAMENTO);
+        return resposta(HttpStatus.CONFLICT, "Importação em andamento",
+                "Documento armazenado. Aguarde o término da importação antes de tentar novamente.");
+    }
+
     @ExceptionHandler(SdkServiceException.class)
     public ResponseEntity<ProblemDetail> tratarErroDoProvedorDeIa(SdkServiceException ex) {
         log.warn("Bedrock recusou a requisição: tipo={} status={} requestId={}",
@@ -68,7 +91,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
         registrarErro(TipoErro.FALHA_PROVEDOR_IA);
         return resposta(HttpStatus.BAD_GATEWAY, "Falha no provedor de IA",
-                "O provedor de IA não conseguiu processar a pergunta.");
+                "O provedor de IA não conseguiu processar a requisição.");
     }
 
     @ExceptionHandler(SdkClientException.class)
