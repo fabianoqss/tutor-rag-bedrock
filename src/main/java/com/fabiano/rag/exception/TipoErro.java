@@ -2,6 +2,9 @@ package com.fabiano.rag.exception;
 
 public enum TipoErro {
 
+    DOCUMENTO_INVALIDO("documento_invalido"),
+    ARQUIVO_GRANDE("arquivo_grande"),
+    IMPORTACAO_EM_ANDAMENTO("importacao_em_andamento"),
     VALIDACAO("validacao"),
     CORPO_INVALIDO("corpo_invalido"),
     LIMITE_PROVEDOR_IA("limite_provedor_ia"),

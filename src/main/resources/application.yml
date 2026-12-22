@@ -2,6 +2,10 @@ server:
   address: ${SERVER_ADDRESS:127.0.0.1}
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 51MB
   application:
     name: rag
   ai:
@@ -19,6 +23,10 @@ spring:
         knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}
 
 tutor:
+  documentos:
+    bucket: ${TUTOR_DOCUMENTOS_BUCKET:}
+    knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}
+    data-source-id: ${BEDROCK_DATA_SOURCE_ID:}
   colecoes:
     - cka
     - aws-genai
