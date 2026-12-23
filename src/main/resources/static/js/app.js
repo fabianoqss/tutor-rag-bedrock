@@ -1,173 +1,184 @@
-import { ErroApi, listarColecoes, perguntar } from "./api.js";
 import {
-    preencherColecoes,
-    renderizarErro,
-    renderizarFontes,
-    renderizarMarkdownSeguro
-} from "./render.js";
+    consultarConfiguracao,
+    consultarSaude,
+    listarColecoes
+} from "./api.js";
+import { criarControladorNavegacao } from "./componentes/navegacao.js";
+import { definirColecoes, estadoAplicacao } from "./estado.js";
+import { montarPaginaColecoes } from "./paginas/pagina-colecoes.js";
+import { montarPaginaConfiguracoes } from "./paginas/pagina-configuracoes.js";
+import { montarPaginaDocumentos } from "./paginas/pagina-documentos.js";
+import { montarPaginaHistorico } from "./paginas/pagina-historico.js";
+import { montarPaginaPergunta } from "./paginas/pagina-pergunta.js";
+import { formatarNomeModelo } from "./render.js";
 
-const LIMITE_CARACTERES = 2000;
-const LIMITE_AVISO_CARACTERES = 1800;
+const ROTA_PADRAO = "/pergunta";
 
-const formulario = document.getElementById("formulario-pergunta");
-const selectColecao = document.getElementById("colecao");
-const campoPergunta = document.getElementById("pergunta");
-const contadorCaracteres = document.getElementById("contador-caracteres");
-const botaoPerguntar = document.getElementById("botao-perguntar");
-const secaoErro = document.getElementById("secao-erro");
-const secaoResposta = document.getElementById("secao-resposta");
-const estadoCarregando = document.getElementById("estado-carregando");
-const conteudoResposta = document.getElementById("conteudo-resposta");
-const textoResposta = document.getElementById("texto-resposta");
-const listaFontes = document.getElementById("lista-fontes");
-const avisoSemFontes = document.getElementById("aviso-sem-fontes");
-const secaoUpload = document.getElementById("secao-upload");
-
-let colecoesCarregadas = false;
-let enviando = false;
-
-function ocultarErro() {
-    secaoErro.hidden = true;
-    secaoErro.replaceChildren();
-}
-
-function atualizarContador() {
-    const tamanho = campoPergunta.value.length;
-    contadorCaracteres.textContent = `${tamanho} / ${LIMITE_CARACTERES}`;
-    contadorCaracteres.classList.toggle("contador-limite", tamanho >= LIMITE_AVISO_CARACTERES);
-}
-
-function atualizarEstadoControles() {
-    const desabilitarFormulario = enviando || !colecoesCarregadas;
-    selectColecao.disabled = desabilitarFormulario;
-    campoPergunta.disabled = enviando;
-    botaoPerguntar.disabled = desabilitarFormulario;
-    botaoPerguntar.textContent = enviando ? "Consultando..." : "Perguntar";
-}
-
-function definirEstadoCarregando(ativo) {
-    enviando = ativo;
-    atualizarEstadoControles();
-    secaoResposta.setAttribute("aria-busy", String(ativo));
-
-    if (ativo) {
-        ocultarErro();
-        conteudoResposta.hidden = true;
-        estadoCarregando.hidden = false;
-        secaoResposta.hidden = false;
-    } else {
-        estadoCarregando.hidden = true;
+const ROTAS = [
+    {
+        caminho: "/pergunta",
+        titulo: "Nova Pergunta",
+        icone: "chat",
+        montar: montarPaginaPergunta
+    },
+    {
+        caminho: "/colecoes",
+        titulo: "Minhas Coleções",
+        icone: "pasta",
+        comBadge: true,
+        montar: montarPaginaColecoes
+    },
+    {
+        caminho: "/historico",
+        titulo: "Histórico de Perguntas",
+        icone: "historico",
+        montar: montarPaginaHistorico
+    },
+    {
+        caminho: "/documentos",
+        titulo: "Documentos",
+        icone: "documento",
+        montar: montarPaginaDocumentos
+    },
+    {
+        caminho: "/configuracoes",
+        titulo: "Configurações",
+        icone: "configuracoes",
+        montar: montarPaginaConfiguracoes
     }
+];
+
+const conteudoPrincipal = document.getElementById("conteudo-principal");
+const statusModelo = document.getElementById("status-modelo");
+const statusConexao = document.getElementById("status-conexao");
+const statusIndicador = document.getElementById("status-indicador");
+const statusTexto = document.getElementById("status-texto");
+const badgeModeloTopo = document.getElementById("badge-modelo-topo");
+const textoModeloTopo = document.getElementById("texto-modelo-topo");
+
+let controladorNavegacao = null;
+let paginaAtiva = null;
+
+function obterRotaDoHash() {
+    const hash = window.location.hash.replace(/^#/, "");
+    const encontrada = ROTAS.find((rota) => rota.caminho === hash);
+    return encontrada || ROTAS[0];
 }
 
-function validarFormulario(pergunta, colecao) {
-    const erros = [];
-    if (!colecao) {
-        erros.push({ campo: "colecao", mensagem: "Selecione uma coleção." });
+function navegar(caminho) {
+    const destino = `#${caminho}`;
+    if (window.location.hash === destino) {
+        renderizarRotaAtual();
+        return;
     }
-    if (!pergunta.trim()) {
-        erros.push({ campo: "pergunta", mensagem: "Pergunta não pode ser vazia." });
-    } else if (pergunta.length > LIMITE_CARACTERES) {
-        erros.push({ campo: "pergunta", mensagem: `Pergunta deve ter no máximo ${LIMITE_CARACTERES} caracteres.` });
-    }
-    return erros;
+    window.location.hash = destino;
 }
 
-export async function carregarColecoes() {
-    ocultarErro();
-    colecoesCarregadas = false;
-    atualizarEstadoControles();
+function atualizarIndicadorModelo() {
+    const modeloId = estadoAplicacao.configuracao && estadoAplicacao.configuracao.modelo;
+    if (!modeloId) {
+        statusModelo.textContent = "Indisponível";
+        textoModeloTopo.textContent = "AWS Bedrock";
+        badgeModeloTopo.removeAttribute("title");
+        return;
+    }
 
+    const nomeLegivel = formatarNomeModelo(modeloId);
+    statusModelo.textContent = nomeLegivel;
+    statusModelo.title = modeloId;
+    textoModeloTopo.textContent = `AWS Bedrock · ${nomeLegivel}`;
+    badgeModeloTopo.title = modeloId;
+}
+
+function atualizarIndicadorSaude() {
+    statusIndicador.classList.remove("conectado", "indisponivel");
+    statusConexao.classList.remove("conectado", "indisponivel");
+
+    if (estadoAplicacao.conectado === true) {
+        statusIndicador.classList.add("conectado");
+        statusConexao.classList.add("conectado");
+        statusTexto.textContent = "Conectado";
+        return;
+    }
+
+    if (estadoAplicacao.conectado === false) {
+        statusIndicador.classList.add("indisponivel");
+        statusConexao.classList.add("indisponivel");
+        statusTexto.textContent = "Indisponível";
+        return;
+    }
+
+    statusTexto.textContent = "Verificando...";
+}
+
+async function recarregarColecoes() {
+    estadoAplicacao.erroColecoes = null;
     try {
         const colecoes = await listarColecoes();
-        colecoesCarregadas = preencherColecoes(selectColecao, colecoes);
-        if (!colecoesCarregadas) {
-            renderizarErro(
-                new ErroApi({
-                    titulo: "Nenhuma coleção configurada",
-                    detalhe: "Configure ao menos uma coleção em tutor.colecoes para fazer perguntas."
-                }),
-                secaoErro,
-                carregarColecoes
-            );
-        }
+        definirColecoes(colecoes);
+        controladorNavegacao.atualizarBadge("/colecoes", colecoes.length);
     } catch (erro) {
-        preencherColecoes(selectColecao, []);
-        renderizarErro(erro, secaoErro, carregarColecoes);
-    } finally {
-        atualizarEstadoControles();
+        definirColecoes([]);
+        estadoAplicacao.erroColecoes = erro;
+        controladorNavegacao.atualizarBadge("/colecoes", null);
+    }
+
+    if (paginaAtiva && typeof paginaAtiva.atualizarColecoes === "function") {
+        paginaAtiva.atualizarColecoes();
     }
 }
 
-async function enviarPergunta(evento) {
-    evento.preventDefault();
-    if (enviando) {
-        return;
-    }
-
-    const pergunta = campoPergunta.value;
-    const colecao = selectColecao.value;
-    const errosValidacao = validarFormulario(pergunta, colecao);
-
-    if (errosValidacao.length > 0) {
-        renderizarErro(
-            new ErroApi({
-                titulo: "Dados inválidos",
-                detalhe: "Revise os campos antes de enviar.",
-                erros: errosValidacao
-            }),
-            secaoErro
-        );
-        return;
-    }
-
-    definirEstadoCarregando(true);
-
+async function carregarConfiguracaoInicial() {
     try {
-        const resultado = await perguntar(pergunta.trim(), colecao);
-        renderizarMarkdownSeguro(resultado.resposta, textoResposta);
-        renderizarFontes(resultado.fontes, listaFontes, avisoSemFontes);
-        conteudoResposta.hidden = false;
-    } catch (erro) {
-        secaoResposta.hidden = true;
-        renderizarErro(erro, secaoErro);
-    } finally {
-        definirEstadoCarregando(false);
+        estadoAplicacao.configuracao = await consultarConfiguracao();
+    } catch {
+        estadoAplicacao.configuracao = null;
+    }
+    atualizarIndicadorModelo();
+    if (paginaAtiva && typeof paginaAtiva.atualizarConfiguracao === "function") {
+        paginaAtiva.atualizarConfiguracao();
     }
 }
 
-function tratarAtalhoTeclado(evento) {
-    if ((evento.ctrlKey || evento.metaKey) && evento.key === "Enter" && !botaoPerguntar.disabled) {
-        evento.preventDefault();
-        formulario.requestSubmit();
+async function carregarSaudeInicial() {
+    estadoAplicacao.conectado = await consultarSaude();
+    atualizarIndicadorSaude();
+    if (paginaAtiva && typeof paginaAtiva.atualizarSaude === "function") {
+        paginaAtiva.atualizarSaude();
     }
 }
 
-export function obterContextoUpload() {
-    return {
-        container: secaoUpload,
-        recarregarColecoes: carregarColecoes,
-        obterColecaoSelecionada: () => selectColecao.value
-    };
-}
-
-export function registrarExtensaoUpload(inicializador) {
-    if (typeof inicializador !== "function" || !secaoUpload) {
-        return;
+function renderizarRotaAtual() {
+    if (paginaAtiva && typeof paginaAtiva.desmontar === "function") {
+        paginaAtiva.desmontar();
     }
-    secaoUpload.hidden = false;
-    inicializador(obterContextoUpload());
+
+    const rota = obterRotaDoHash();
+    controladorNavegacao.atualizarRotaAtiva(rota);
+    document.title = `${rota.titulo} — Tutor RAG`;
+
+    paginaAtiva = rota.montar(conteudoPrincipal, {
+        navegar,
+        recarregarColecoes
+    });
 }
 
 function inicializar() {
-    if (!formulario) {
+    if (!conteudoPrincipal) {
         return;
     }
-    atualizarContador();
-    campoPergunta.addEventListener("input", atualizarContador);
-    campoPergunta.addEventListener("keydown", tratarAtalhoTeclado);
-    formulario.addEventListener("submit", enviarPergunta);
-    carregarColecoes();
+
+    controladorNavegacao = criarControladorNavegacao(ROTAS);
+    window.addEventListener("hashchange", renderizarRotaAtual);
+
+    if (!window.location.hash) {
+        window.history.replaceState(null, "", `#${ROTA_PADRAO}`);
+    }
+
+    renderizarRotaAtual();
+    recarregarColecoes();
+    carregarConfiguracaoInicial();
+    carregarSaudeInicial();
 }
 
 inicializar();
