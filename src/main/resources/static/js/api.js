@@ -32,7 +32,7 @@ async function extrairErro(resposta) {
     });
 }
 
-async function executarRequisicao(url, opcoes) {
+async function executarRequisicao(url, opcoes, aceitarSemConteudo = false) {
     let resposta;
     try {
         resposta = await fetch(url, opcoes);
@@ -41,6 +41,10 @@ async function executarRequisicao(url, opcoes) {
             titulo: "Erro de conexão",
             detalhe: "Não foi possível conectar ao servidor. Verifique se a aplicação está em execução."
         });
+    }
+
+    if (aceitarSemConteudo && resposta.status === 204) {
+        return null;
     }
 
     if (!resposta.ok) {
@@ -85,4 +89,50 @@ export async function perguntar(pergunta, colecao) {
         },
         body: JSON.stringify({ pergunta, colecao })
     });
+}
+
+export async function consultarConfiguracao() {
+    return executarRequisicao("/tutor/configuracao", {
+        method: "GET",
+        headers: {
+            Accept: "application/json"
+        }
+    });
+}
+
+export async function consultarSaude() {
+    try {
+        const resposta = await fetch("/actuator/health", {
+            method: "GET",
+            headers: {
+                Accept: "application/json"
+            }
+        });
+        const dados = await resposta.json().catch(() => null);
+        return Boolean(resposta.ok && dados && dados.status === "UP");
+    } catch {
+        return false;
+    }
+}
+
+export async function enviarDocumento(colecao, arquivo) {
+    const formulario = new FormData();
+    formulario.append("arquivo", arquivo);
+
+    return executarRequisicao(`/tutor/colecoes/${encodeURIComponent(colecao)}/documentos`, {
+        method: "POST",
+        headers: {
+            Accept: "application/json"
+        },
+        body: formulario
+    });
+}
+
+export async function consultarImportacaoAtual() {
+    return executarRequisicao("/tutor/importacoes/atual", {
+        method: "GET",
+        headers: {
+            Accept: "application/json"
+        }
+    }, true);
 }

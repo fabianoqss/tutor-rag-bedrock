@@ -208,18 +208,21 @@ export function renderizarErro(erro, container, aoTentarNovamente = null, docume
     }
 
     if (typeof aoTentarNovamente === "function") {
+        const acoes = documento.createElement("div");
+        acoes.className = "acoes-erro";
         const botao = documento.createElement("button");
         botao.type = "button";
         botao.className = "botao-secundario";
         botao.textContent = "Tentar novamente";
         botao.addEventListener("click", aoTentarNovamente);
-        container.appendChild(botao);
+        acoes.appendChild(botao);
+        container.appendChild(acoes);
     }
 
     container.hidden = false;
 }
 
-export function preencherColecoes(selectElement, colecoes, documento = document) {
+export function preencherColecoes(selectElement, colecoes, selecionada = "", documento = document) {
     selectElement.replaceChildren();
 
     if (!Array.isArray(colecoes) || colecoes.length === 0) {
@@ -238,6 +241,51 @@ export function preencherColecoes(selectElement, colecoes, documento = document)
         selectElement.appendChild(opcao);
     }
 
+    if (selecionada && colecoes.includes(selecionada)) {
+        selectElement.value = selecionada;
+    } else {
+        selectElement.value = colecoes[0];
+    }
+
     selectElement.disabled = false;
     return true;
+}
+
+export function formatarNomeModelo(idModelo) {
+    if (typeof idModelo !== "string" || !idModelo.trim()) {
+        return "Indisponível";
+    }
+    const semPrefixo = idModelo.replace(/^(us|eu|ap|global)\./i, "");
+    const semVersao = semPrefixo.replace(/-v\d+:\d+$/i, "").replace(/:\d+$/, "");
+    const partes = semVersao.split(".");
+    if (partes.length === 2) {
+        const provedor = capitalizarSegmento(partes[0]);
+        const nome = partes[1].split("-").map(capitalizarSegmento).join(" ");
+        return `${provedor} ${nome}`;
+    }
+    return idModelo;
+}
+
+function capitalizarSegmento(texto) {
+    if (!texto) {
+        return "";
+    }
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+export function formatarDataHora(isoString) {
+    if (typeof isoString !== "string" || !isoString) {
+        return "—";
+    }
+    const data = new Date(isoString);
+    if (Number.isNaN(data.getTime())) {
+        return isoString;
+    }
+    return data.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
 }
