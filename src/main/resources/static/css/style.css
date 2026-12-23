@@ -1063,6 +1063,24 @@ textarea {
     color: var(--texto-secundario);
 }
 
+.zona-arquivo input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.48rem 0.95rem;
+    border-radius: 8px;
+    border: 1px solid var(--borda-forte);
+    background-color: rgba(23, 29, 46, 0.9);
+    color: var(--texto-primario);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.zona-arquivo input[type="file"]::file-selector-button:hover {
+    background-color: var(--fundo-hover);
+    border-color: var(--borda-foco);
+}
+
 .dica-upload {
     margin: 0;
     font-size: 0.82rem;
@@ -1265,11 +1283,13 @@ textarea {
         left: 0;
         bottom: 0;
         transform: translateX(-100%);
-        transition: transform 0.2s ease;
+        visibility: hidden;
+        transition: transform 0.2s ease, visibility 0.2s ease;
     }
 
     .barra-lateral.aberta {
         transform: translateX(0);
+        visibility: visible;
     }
 
     .botao-abrir-menu,
