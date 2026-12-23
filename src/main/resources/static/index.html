@@ -8,69 +8,91 @@
     <script type="module" src="/js/app.js"></script>
 </head>
 <body>
-    <div class="pagina">
-        <header class="cabecalho">
-            <h1>Tutor RAG</h1>
-            <p class="subtitulo">Faça perguntas sobre os documentos de uma coleção e receba respostas com as fontes citadas.</p>
-        </header>
+    <div class="aplicacao">
+        <div id="fundo-menu-mobile" class="fundo-menu-mobile" hidden></div>
 
-        <main class="conteudo">
-            <section id="secao-upload" class="cartao secao-upload" aria-label="Envio de documentos" hidden></section>
+        <aside id="barra-lateral" class="barra-lateral" aria-label="Navegação principal">
+            <div class="marca-container">
+                <a href="#/pergunta" class="marca" aria-label="Tutor RAG — Início">
+                    <span class="marca-icone" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9.5 4.5a3 3 0 0 0-3 3v.5a2.5 2.5 0 0 0-2 2.45c0 1.05.65 1.95 1.57 2.3A2.75 2.75 0 0 0 8.5 16.5h1V4.5Z"/>
+                            <path d="M14.5 4.5a3 3 0 0 1 3 3v.5a2.5 2.5 0 0 1 2 2.45c0 1.05-.65 1.95-1.57 2.3A2.75 2.75 0 0 1 15.5 16.5h-1V4.5Z"/>
+                            <path d="M9.5 9h-2M9.5 12.5H7M14.5 9h2M14.5 12.5H17M12 4.5v15"/>
+                        </svg>
+                    </span>
+                    <span class="marca-textos">
+                        <strong class="marca-titulo">Tutor RAG</strong>
+                        <span class="marca-subtitulo">Powered by AWS Bedrock</span>
+                    </span>
+                </a>
+                <button id="botao-fechar-menu" type="button" class="botao-icone botao-fechar-menu" aria-label="Fechar menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
 
-            <section id="secao-pergunta" class="cartao" aria-labelledby="titulo-pergunta">
-                <h2 id="titulo-pergunta" class="titulo-secao">Nova pergunta</h2>
+            <nav class="menu-lateral" aria-label="Páginas do Tutor RAG">
+                <ul id="lista-navegacao" class="lista-navegacao"></ul>
+            </nav>
 
-                <form id="formulario-pergunta" class="formulario" novalidate>
-                    <div class="campo">
-                        <label for="colecao">Coleção</label>
-                        <select id="colecao" name="colecao" required disabled>
-                            <option value="">Carregando coleções...</option>
-                        </select>
+            <section class="cartao-status" aria-label="Status do AWS Bedrock">
+                <div class="status-cabecalho">
+                    <span class="status-icone" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3v4M12 17v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M3 12h4M17 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                            <circle cx="12" cy="12" r="2.5"/>
+                        </svg>
+                    </span>
+                    <span class="status-titulo">AWS Bedrock Status</span>
+                </div>
+                <dl class="status-lista">
+                    <div class="status-linha">
+                        <dt>Modelo:</dt>
+                        <dd id="status-modelo" class="status-valor">Carregando...</dd>
                     </div>
-
-                    <div class="campo">
-                        <label for="pergunta">Pergunta</label>
-                        <textarea
-                            id="pergunta"
-                            name="pergunta"
-                            rows="4"
-                            maxlength="2000"
-                            required
-                            aria-describedby="contador-caracteres dica-atalho"
-                            placeholder="Digite sua pergunta sobre os documentos desta coleção..."
-                        ></textarea>
-                        <div class="rodape-campo">
-                            <span id="dica-atalho" class="dica">Ctrl+Enter para enviar</span>
-                            <span id="contador-caracteres" class="contador">0 / 2000</span>
-                        </div>
+                    <div class="status-linha">
+                        <dt>Status:</dt>
+                        <dd id="status-conexao" class="status-valor status-conexao">
+                            <span id="status-indicador" class="indicador-ponto" aria-hidden="true"></span>
+                            <span id="status-texto">Verificando...</span>
+                        </dd>
                     </div>
-
-                    <div class="acoes">
-                        <button id="botao-perguntar" type="submit" class="botao-primario" disabled>Perguntar</button>
-                    </div>
-                </form>
+                </dl>
             </section>
+        </aside>
 
-            <section id="secao-erro" class="cartao cartao-erro" role="alert" aria-live="assertive" hidden></section>
-
-            <section id="secao-resposta" class="cartao cartao-resposta" aria-live="polite" aria-busy="false" hidden>
-                <div id="estado-carregando" class="carregando" hidden>
-                    <span class="spinner" aria-hidden="true"></span>
-                    <span>Consultando documentos e gerando resposta...</span>
+        <div class="area-principal">
+            <header class="barra-superior">
+                <div class="topo-esquerda">
+                    <button id="botao-abrir-menu" type="button" class="botao-icone botao-abrir-menu" aria-label="Abrir menu" aria-controls="barra-lateral" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </button>
+                    <nav class="trilha" aria-label="Localização atual">
+                        <a href="#/pergunta" class="trilha-link">Início</a>
+                        <span class="trilha-separador" aria-hidden="true">/</span>
+                        <span id="trilha-pagina" class="trilha-atual">Nova Pergunta</span>
+                    </nav>
                 </div>
 
-                <div id="conteudo-resposta" hidden>
-                    <h2 class="titulo-secao">Resposta</h2>
-                    <div id="texto-resposta" class="texto-resposta"></div>
-
-                    <div id="bloco-fontes" class="bloco-fontes">
-                        <h3 class="titulo-fontes">Fontes</h3>
-                        <ul id="lista-fontes" class="lista-fontes"></ul>
-                        <p id="aviso-sem-fontes" class="aviso-sem-fontes" hidden>Esta resposta não veio dos documentos desta coleção.</p>
+                <div class="topo-direita">
+                    <div id="badge-modelo-topo" class="badge-modelo" aria-label="Modelo em uso">
+                        <span class="badge-modelo-icone" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3v4M12 17v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M3 12h4M17 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                                <circle cx="12" cy="12" r="2.5"/>
+                            </svg>
+                        </span>
+                        <span id="texto-modelo-topo">AWS Bedrock</span>
                     </div>
                 </div>
-            </section>
-        </main>
+            </header>
+
+            <main id="conteudo-principal" class="conteudo-principal" tabindex="-1"></main>
+        </div>
     </div>
 </body>
 </html>

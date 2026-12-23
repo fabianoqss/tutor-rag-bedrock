@@ -40,20 +40,166 @@ function adicionarInline(texto, destino, documento) {
     }
 }
 
+function obterIndentacao(linha) {
+    let largura = 0;
+    for (const caractere of linha) {
+        if (caractere === " ") {
+            largura += 1;
+        } else if (caractere === "\t") {
+            largura += 2;
+        } else {
+            break;
+        }
+    }
+    return largura;
+}
+
+function analisarItemNaoOrdenado(linha) {
+    const correspondencia = linha.match(/^(\s*)[-*]\s+(.+)$/);
+    if (!correspondencia) {
+        return null;
+    }
+    return {
+        indentacao: obterIndentacao(correspondencia[1]),
+        conteudo: correspondencia[2]
+    };
+}
+
+function analisarItemOrdenado(linha) {
+    const correspondencia = linha.match(/^(\s*)(\d+)\.\s+(.+)$/);
+    if (!correspondencia) {
+        return null;
+    }
+    return {
+        indentacao: obterIndentacao(correspondencia[1]),
+        numero: Number.parseInt(correspondencia[2], 10),
+        conteudo: correspondencia[3]
+    };
+}
+
 function ehCabecalho(linha) {
     return /^#{1,6}\s+/.test(linha);
 }
 
 function ehItemListaNaoOrdenada(linha) {
-    return /^\s*[-*]\s+/.test(linha);
+    return analisarItemNaoOrdenado(linha) !== null;
 }
 
 function ehItemListaOrdenada(linha) {
-    return /^\s*\d+\.\s+/.test(linha);
+    return analisarItemOrdenado(linha) !== null;
 }
 
 function ehAberturaBlocoCodigo(linha) {
     return /^\s*```/.test(linha);
+}
+
+function pularLinhasVazias(linhas, indice) {
+    let cursor = indice;
+    while (cursor < linhas.length && !linhas[cursor].trim()) {
+        cursor += 1;
+    }
+    return cursor;
+}
+
+function existeProximoItemOrdenadoNoMesmoNivel(linhas, indiceInicio, indentacaoBase) {
+    let cursor = indiceInicio;
+    while (cursor < linhas.length) {
+        if (!linhas[cursor].trim()) {
+            cursor += 1;
+            continue;
+        }
+        if (ehItemListaNaoOrdenada(linhas[cursor])) {
+            cursor += 1;
+            continue;
+        }
+        const proximoOrdenado = analisarItemOrdenado(linhas[cursor]);
+        return proximoOrdenado !== null && proximoOrdenado.indentacao <= indentacaoBase;
+    }
+    return false;
+}
+
+function consumirListaOrdenada(linhas, indiceInicial, documento) {
+    const primeiro = analisarItemOrdenado(linhas[indiceInicial]);
+    const indentacaoBase = primeiro.indentacao;
+    const lista = documento.createElement("ol");
+    if (primeiro.numero !== 1) {
+        lista.setAttribute("start", String(primeiro.numero));
+    }
+
+    let indice = indiceInicial;
+    let ultimoItem = null;
+
+    while (indice < linhas.length) {
+        const linhaAtual = linhas[indice];
+
+        if (!linhaAtual.trim()) {
+            const proximoIndice = pularLinhasVazias(linhas, indice);
+            if (proximoIndice >= linhas.length) {
+                break;
+            }
+            const proximoOrdenado = analisarItemOrdenado(linhas[proximoIndice]);
+            if (proximoOrdenado && proximoOrdenado.indentacao <= indentacaoBase) {
+                indice = proximoIndice;
+                continue;
+            }
+            const proximoNaoOrdenado = analisarItemNaoOrdenado(linhas[proximoIndice]);
+            if (
+                ultimoItem &&
+                proximoNaoOrdenado &&
+                (proximoNaoOrdenado.indentacao > indentacaoBase ||
+                    existeProximoItemOrdenadoNoMesmoNivel(linhas, proximoIndice, indentacaoBase))
+            ) {
+                indice = proximoIndice;
+                continue;
+            }
+            break;
+        }
+
+        const itemOrdenado = analisarItemOrdenado(linhaAtual);
+        if (itemOrdenado && itemOrdenado.indentacao <= indentacaoBase) {
+            const item = documento.createElement("li");
+            adicionarInline(itemOrdenado.conteudo, item, documento);
+            lista.appendChild(item);
+            ultimoItem = item;
+            indice += 1;
+            continue;
+        }
+
+        const itemNaoOrdenado = analisarItemNaoOrdenado(linhaAtual);
+        if (
+            ultimoItem &&
+            itemNaoOrdenado &&
+            (itemNaoOrdenado.indentacao > indentacaoBase ||
+                existeProximoItemOrdenadoNoMesmoNivel(linhas, indice, indentacaoBase))
+        ) {
+            const sublista = documento.createElement("ul");
+            while (indice < linhas.length) {
+                const subItem = analisarItemNaoOrdenado(linhas[indice]);
+                if (!subItem) {
+                    break;
+                }
+                if (
+                    subItem.indentacao <= indentacaoBase &&
+                    !existeProximoItemOrdenadoNoMesmoNivel(linhas, indice, indentacaoBase)
+                ) {
+                    break;
+                }
+                const liSub = documento.createElement("li");
+                adicionarInline(subItem.conteudo, liSub, documento);
+                sublista.appendChild(liSub);
+                indice += 1;
+            }
+            if (sublista.childNodes && sublista.childNodes.length === 0) {
+                break;
+            }
+            ultimoItem.appendChild(sublista);
+            continue;
+        }
+
+        break;
+    }
+
+    return { elemento: lista, proximoIndice: indice };
 }
 
 export function renderizarMarkdownSeguro(texto, container, documento = document) {
@@ -103,9 +249,13 @@ export function renderizarMarkdownSeguro(texto, container, documento = document)
 
         if (ehItemListaNaoOrdenada(linhaAtual)) {
             const lista = documento.createElement("ul");
-            while (indice < linhas.length && ehItemListaNaoOrdenada(linhas[indice])) {
+            while (indice < linhas.length) {
+                const itemNaoOrdenado = analisarItemNaoOrdenado(linhas[indice]);
+                if (!itemNaoOrdenado) {
+                    break;
+                }
                 const item = documento.createElement("li");
-                adicionarInline(linhas[indice].replace(/^\s*[-*]\s+/, ""), item, documento);
+                adicionarInline(itemNaoOrdenado.conteudo, item, documento);
                 lista.appendChild(item);
                 indice += 1;
             }
@@ -114,14 +264,9 @@ export function renderizarMarkdownSeguro(texto, container, documento = document)
         }
 
         if (ehItemListaOrdenada(linhaAtual)) {
-            const lista = documento.createElement("ol");
-            while (indice < linhas.length && ehItemListaOrdenada(linhas[indice])) {
-                const item = documento.createElement("li");
-                adicionarInline(linhas[indice].replace(/^\s*\d+\.\s+/, ""), item, documento);
-                lista.appendChild(item);
-                indice += 1;
-            }
-            container.appendChild(lista);
+            const resultado = consumirListaOrdenada(linhas, indice, documento);
+            container.appendChild(resultado.elemento);
+            indice = resultado.proximoIndice;
             continue;
         }
 
@@ -208,18 +353,21 @@ export function renderizarErro(erro, container, aoTentarNovamente = null, docume
     }
 
     if (typeof aoTentarNovamente === "function") {
+        const acoes = documento.createElement("div");
+        acoes.className = "acoes-erro";
         const botao = documento.createElement("button");
         botao.type = "button";
         botao.className = "botao-secundario";
         botao.textContent = "Tentar novamente";
         botao.addEventListener("click", aoTentarNovamente);
-        container.appendChild(botao);
+        acoes.appendChild(botao);
+        container.appendChild(acoes);
     }
 
     container.hidden = false;
 }
 
-export function preencherColecoes(selectElement, colecoes, documento = document) {
+export function preencherColecoes(selectElement, colecoes, selecionada = "", documento = document) {
     selectElement.replaceChildren();
 
     if (!Array.isArray(colecoes) || colecoes.length === 0) {
@@ -238,6 +386,51 @@ export function preencherColecoes(selectElement, colecoes, documento = document)
         selectElement.appendChild(opcao);
     }
 
+    if (selecionada && colecoes.includes(selecionada)) {
+        selectElement.value = selecionada;
+    } else {
+        selectElement.value = colecoes[0];
+    }
+
     selectElement.disabled = false;
     return true;
+}
+
+export function formatarNomeModelo(idModelo) {
+    if (typeof idModelo !== "string" || !idModelo.trim()) {
+        return "Indisponível";
+    }
+    const semPrefixo = idModelo.replace(/^(us|eu|ap|global)\./i, "");
+    const semVersao = semPrefixo.replace(/-v\d+:\d+$/i, "").replace(/:\d+$/, "");
+    const partes = semVersao.split(".");
+    if (partes.length === 2) {
+        const provedor = capitalizarSegmento(partes[0]);
+        const nome = partes[1].split("-").map(capitalizarSegmento).join(" ");
+        return `${provedor} ${nome}`;
+    }
+    return idModelo;
+}
+
+function capitalizarSegmento(texto) {
+    if (!texto) {
+        return "";
+    }
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+export function formatarDataHora(isoString) {
+    if (typeof isoString !== "string" || !isoString) {
+        return "—";
+    }
+    const data = new Date(isoString);
+    if (Number.isNaN(data.getTime())) {
+        return isoString;
+    }
+    return data.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
 }

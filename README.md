@@ -49,7 +49,7 @@ O fluxo detalhado de cada componente está em [`docs/arquitetura.md`](docs/arqui
 │   ├── port/           # contratos de armazenamento e importação
 │   ├── advisor/        # ContextoObrigatorioAdvisor: responde "não encontrei" sem chamar o modelo
 │   ├── config/         # ChatClient + RAG, coleções permitidas, parâmetros da busca
-│   ├── controller/     # perguntas, coleções, documentos e importações
+│   ├── controller/     # perguntas, coleções, documentos, importações e configuração
 │   ├── dto/            # request e response
 │   ├── exception/      # tratamento central de erros (RFC 9457 / ProblemDetail)
 │   ├── filter/         # CabecalhosSegurancaFilter: CSP, X-Content-Type-Options e Referrer-Policy
@@ -164,7 +164,13 @@ O serviço remove diretórios e pontos iniciais, substitui sequências de dois o
 
 ### 6. Interface web
 
-Com a aplicação rodando, abra `http://127.0.0.1:8080/` no navegador. A página carrega as coleções configuradas de `GET /tutor/colecoes`, envia perguntas para `POST /tutor/perguntas`, formata a resposta com segurança (sem HTML inline) e lista as fontes citadas.
+Com a aplicação rodando, abra `http://127.0.0.1:8080/` no navegador. A interface estática (SPA com navegação por hash, sem dependências externas e protegida pela CSP) oferece cinco páginas:
+
+- **Nova Pergunta** (`#/pergunta`): seletor de coleção carregado de `GET /tutor/colecoes`, campo de pergunta com contador até 2000 caracteres e atalho `Ctrl + Enter`, sugestões fixas, renderização segura de Markdown (sem HTML inline) e citação das fontes.
+- **Minhas Coleções** (`#/colecoes`): lista as coleções configuradas com atalhos para perguntar ou enviar documentos.
+- **Histórico de Perguntas** (`#/historico`): histórico salvo apenas no navegador (`localStorage`, até 50 perguntas, sem armazenar respostas), com botão para limpar e reabertura rápida na tela de perguntas.
+- **Documentos** (`#/documentos`): envio de arquivos PDF, MD ou TXT (até 50 MB) via `POST /tutor/colecoes/{colecao}/documentos` e acompanhamento automático da importação via `GET /tutor/importacoes/atual`.
+- **Configurações** (`#/configuracoes`): visualização somente leitura de modelo, `topK` e score mínimo retornados por `GET /tutor/configuracao`, além do status do backend via `GET /actuator/health`.
 
 ### 7. Fazer uma pergunta pela linha de comando
 
