@@ -930,8 +930,13 @@ textarea {
     padding-left: 1.4rem;
 }
 
+.texto-resposta li > ul,
+.texto-resposta li > ol {
+    margin: 0.35rem 0 0.25rem;
+}
+
 .texto-resposta li {
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.35rem;
 }
 
 .texto-resposta code {
