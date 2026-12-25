@@ -18,6 +18,7 @@ public record GuardrailEntradaAdvisor(VerificacaoDeConteudo verificacao) impleme
         return switch (resultado.acao()) {
             case PERMITIDO -> chain.nextCall(request);
             case MASCARADO -> chain.nextCall(request.mutate()
+                    .context(RespostaGuardrail.ENTRADA_MASCARADA, true)
                     .prompt(prompt.augmentUserMessage(resultado.textoTratado())).build());
             case BLOQUEADO -> RespostaGuardrail.bloquear(request.context(),
                     "Sua pergunta foi bloqueada pelas políticas de uso do Tutor.");

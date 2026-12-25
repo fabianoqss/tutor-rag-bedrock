@@ -12,6 +12,8 @@ public final class RespostaGuardrail {
 
     public static final String BLOQUEADA = "tutor.guardrail.bloqueada";
 
+    public static final String ENTRADA_MASCARADA = "tutor.guardrail.entradaMascarada";
+
     private RespostaGuardrail() {
     }
 

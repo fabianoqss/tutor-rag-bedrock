@@ -3,6 +3,11 @@ package com.fabiano.rag.service;
 import com.fabiano.rag.advisor.ContextoObrigatorioAdvisor;
 import com.fabiano.rag.config.BuscaProperties;
 import com.fabiano.rag.config.ChatClientConfig;
+import com.fabiano.rag.config.GuardrailProperties;
+import com.fabiano.rag.domain.enums.AcaoVerificacao;
+import com.fabiano.rag.domain.enums.EtapaVerificacao;
+import com.fabiano.rag.domain.model.ResultadoVerificacao;
+import com.fabiano.rag.port.VerificacaoDeConteudo;
 import com.fabiano.rag.dto.request.PerguntaRequestDTO;
 import com.fabiano.rag.dto.response.FonteResponseDTO;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -24,6 +29,7 @@ import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -37,6 +43,7 @@ class TutorServiceTest {
 
     private static final String LIVRO = "s3://tutor-rag-documentos/spring-boot/Livro-Spring-Boot.pdf";
 
+    private final VerificacaoDeConteudo porta = mock(VerificacaoDeConteudo.class);
     private ChatModel chatModel;
     private VectorStore vectorStore;
     private MeterRegistry meterRegistry;
@@ -51,8 +58,11 @@ class TutorServiceTest {
         given(chatModel.call(any(Prompt.class)))
                 .willReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("Use o Spring Initializr.")))));
 
+        given(porta.verificar(any(), any())).willAnswer(chamada ->
+                new ResultadoVerificacao(AcaoVerificacao.PERMITIDO, chamada.getArgument(0), List.of()));
         var chatClient = new ChatClientConfig()
-                .tutorChatClient(ChatClient.builder(chatModel), vectorStore, new BuscaProperties(4, 0.7));
+                .tutorChatClient(ChatClient.builder(chatModel), vectorStore, new BuscaProperties(4, 0.7),
+                        new GuardrailProperties(true, "teste", "1"), Optional.of(porta));
         tutorService = new TutorService(chatClient, meterRegistry);
     }
 
@@ -118,6 +128,44 @@ class TutorServiceTest {
                 .isThrownBy(() -> tutorService.responder(new PerguntaRequestDTO("oi", "x' || colecao != '")));
 
         then(vectorStore).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void bloqueioDeEntradaEvitaBuscaEModelo() {
+        given(porta.verificar("teste", EtapaVerificacao.ENTRADA))
+                .willReturn(new ResultadoVerificacao(AcaoVerificacao.BLOQUEADO, "", List.of("content")));
+        var resposta = tutorService.responder(new PerguntaRequestDTO("teste", "spring-boot"));
+        assertThat(resposta.bloqueada()).isTrue();
+        then(vectorStore).shouldHaveNoInteractions();
+        then(chatModel).should(never()).call(any(Prompt.class));
+        assertThat(contagemDePerguntas("bloqueada")).isOne();
+    }
+
+    @Test
+    void protegeBuscaEModeloComMesmaMascara() {
+        given(porta.verificar("original", EtapaVerificacao.ENTRADA))
+                .willReturn(new ResultadoVerificacao(AcaoVerificacao.MASCARADO, "{EMAIL}", List.of("pii")));
+        given(vectorStore.similaritySearch(any(SearchRequest.class))).willReturn(List.of(trecho("texto", 1)));
+        var resposta = tutorService.responder(new PerguntaRequestDTO("original", "spring-boot"));
+        assertThat(resposta.entradaMascarada()).isTrue();
+        var busca = ArgumentCaptor.forClass(SearchRequest.class);
+        then(vectorStore).should().similaritySearch(busca.capture());
+        assertThat(busca.getValue().getQuery()).isEqualTo("{EMAIL}");
+        var prompt = ArgumentCaptor.forClass(Prompt.class);
+        then(chatModel).should().call(prompt.capture());
+        assertThat(prompt.getValue().getUserMessage().getText()).contains("{EMAIL}").doesNotContain("original");
+    }
+
+    @Test
+    void bloqueioDeSaidaOcultaFontes() {
+        given(vectorStore.similaritySearch(any(SearchRequest.class))).willReturn(List.of(trecho("texto", 1)));
+        given(porta.verificar("Use o Spring Initializr.", EtapaVerificacao.SAIDA))
+                .willReturn(new ResultadoVerificacao(AcaoVerificacao.BLOQUEADO, "", List.of("word")));
+        var resposta = tutorService.responder(new PerguntaRequestDTO("teste", "spring-boot"));
+        assertThat(resposta.bloqueada()).isTrue();
+        assertThat(resposta.resposta()).isEqualTo("A resposta foi bloqueada pelas políticas de uso do Tutor.");
+        assertThat(resposta.fontes()).isEmpty();
+        assertThat(contagemDePerguntas("bloqueada")).isOne();
     }
 
     private Document trecho(String texto, double pagina) {
