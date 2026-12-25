@@ -1,5 +1,6 @@
 package com.fabiano.rag.service;
 
+import com.fabiano.rag.advisor.RespostaGuardrail;
 import com.fabiano.rag.config.TutorProperties;
 import com.fabiano.rag.dto.request.PerguntaRequestDTO;
 import com.fabiano.rag.dto.response.FonteResponseDTO;
@@ -41,9 +42,12 @@ public class TutorService {
                 .chatClientResponse();
 
         List<Document> documentos = documentosRecuperados(resposta);
-        registrarMetricas(dto.colecao(), documentos);
+        boolean bloqueada = Boolean.TRUE.equals(resposta.context().get(RespostaGuardrail.BLOQUEADA));
+        boolean mascarada = Boolean.TRUE.equals(resposta.context().get(RespostaGuardrail.ENTRADA_MASCARADA));
+        registrarMetricas(dto.colecao(), documentos, bloqueada);
 
-        return new RespostaResponseDTO(textoDa(resposta), fontesDe(documentos));
+        List<FonteResponseDTO> fontes = bloqueada ? List.of() : fontesDe(documentos);
+        return new RespostaResponseDTO(textoDa(resposta), fontes, bloqueada, mascarada);
     }
 
     private String filtroPorColecao(String colecao) {
@@ -91,11 +95,12 @@ public class TutorService {
         return null;
     }
 
-    private void registrarMetricas(String colecao, List<Document> documentos) {
+    private void registrarMetricas(String colecao, List<Document> documentos, boolean bloqueada) {
+        String resultado = documentos.isEmpty() ? "sem_contexto" : "com_contexto";
         Counter.builder(METRICA_PERGUNTAS)
                 .description("Perguntas respondidas pelo tutor, por coleção e resultado")
                 .tag("colecao", colecao)
-                .tag("resultado", documentos.isEmpty() ? "sem_contexto" : "com_contexto")
+                .tag("resultado", bloqueada ? "bloqueada" : resultado)
                 .register(meterRegistry)
                 .increment();
         DistributionSummary.builder(METRICA_DOCUMENTOS_RECUPERADOS)

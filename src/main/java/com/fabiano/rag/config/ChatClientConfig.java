@@ -1,6 +1,9 @@
 package com.fabiano.rag.config;
 
 import com.fabiano.rag.advisor.ContextoObrigatorioAdvisor;
+import com.fabiano.rag.advisor.GuardrailEntradaAdvisor;
+import com.fabiano.rag.advisor.GuardrailSaidaAdvisor;
+import com.fabiano.rag.port.VerificacaoDeConteudo;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.prompt.PromptTemplate;
@@ -8,6 +11,8 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.Optional;
 
 @Configuration
 public class ChatClientConfig {
@@ -32,7 +37,8 @@ public class ChatClientConfig {
             """);
 
     @Bean
-    public ChatClient tutorChatClient(ChatClient.Builder builder, VectorStore vectorStore, BuscaProperties busca) {
+    public ChatClient tutorChatClient(ChatClient.Builder builder, VectorStore vectorStore, BuscaProperties busca,
+                                      GuardrailProperties guardrail, Optional<VerificacaoDeConteudo> verificacao) {
         var buscaNaKnowledgeBase = QuestionAnswerAdvisor.builder(vectorStore)
                 .searchRequest(SearchRequest.builder()
                         .topK(busca.topK())
@@ -40,6 +46,11 @@ public class ChatClientConfig {
                         .build())
                 .promptTemplate(PROMPT_COM_CONTEXTO)
                 .build();
+
+        if (guardrail.habilitado()) {
+            var porta = verificacao.orElseThrow();
+            builder.defaultAdvisors(new GuardrailEntradaAdvisor(porta), new GuardrailSaidaAdvisor(porta));
+        }
 
         return builder
                 .defaultSystem(INSTRUCOES_DO_TUTOR)

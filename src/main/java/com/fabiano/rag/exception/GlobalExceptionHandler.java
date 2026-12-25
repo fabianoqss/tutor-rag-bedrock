@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.exception.SdkServiceException;
 import software.amazon.awssdk.services.bedrockagent.model.ConflictException;
 
@@ -94,9 +94,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "O provedor de IA não conseguiu processar a requisição.");
     }
 
-    @ExceptionHandler(SdkClientException.class)
-    public ResponseEntity<ProblemDetail> tratarProvedorDeIaInacessivel(SdkClientException ex) {
-        log.error("Não foi possível chamar o Bedrock: verifique credenciais, região e rede", ex);
+    @ExceptionHandler(SdkException.class)
+    public ResponseEntity<ProblemDetail> tratarProvedorDeIaInacessivel(SdkException ex) {
+        log.error("Falha de comunicação com o provedor tipo={}", ex.getClass().getSimpleName());
         registrarErro(TipoErro.PROVEDOR_IA_INDISPONIVEL);
         return resposta(HttpStatus.SERVICE_UNAVAILABLE, "Provedor de IA indisponível",
                 "Não foi possível conectar ao provedor de IA. Tente novamente mais tarde.");
@@ -104,7 +104,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> tratarErroInesperado(Exception ex) {
-        log.error("Erro inesperado ao processar a requisição", ex);
+        log.error("Erro inesperado ao processar a requisição tipo={}", ex.getClass().getSimpleName());
         registrarErro(TipoErro.INESPERADO);
         return resposta(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno",
                 "Ocorreu um erro inesperado. Tente novamente mais tarde.");

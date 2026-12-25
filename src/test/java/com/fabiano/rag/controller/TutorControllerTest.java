@@ -42,7 +42,7 @@ class TutorControllerTest {
     void deveResponderPerguntaComFontes() throws Exception {
         var pergunta = new PerguntaRequestDTO("O que é atenção em transformers?", "artigos-ml");
         given(tutorService.responder(pergunta))
-                .willReturn(new RespostaResponseDTO("Mecanismo que pondera tokens.", List.of(new FonteResponseDTO("attention.pdf", 3))));
+                .willReturn(new RespostaResponseDTO("Mecanismo que pondera tokens.", List.of(new FonteResponseDTO("attention.pdf", 3)), false, false));
 
         mockMvc.perform(post("/tutor/perguntas")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -53,6 +53,18 @@ class TutorControllerTest {
                 .andExpect(jsonPath("$.resposta").value("Mecanismo que pondera tokens."))
                 .andExpect(jsonPath("$.fontes[0].documento").value("attention.pdf"))
                 .andExpect(jsonPath("$.fontes[0].pagina").value(3));
+    }
+
+    @Test
+    void deveIndicarBloqueioSemFontes() throws Exception {
+        given(tutorService.responder(new PerguntaRequestDTO("teste", "cka")))
+                .willReturn(new RespostaResponseDTO("Bloqueada", List.of(new FonteResponseDTO("livro", 1)), true, false));
+        mockMvc.perform(post("/tutor/perguntas").contentType(MediaType.APPLICATION_JSON).content("""
+                {"pergunta":"teste","colecao":"cka"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bloqueada").value(true))
+                .andExpect(jsonPath("$.fontes").isEmpty());
     }
 
     @Test

@@ -23,6 +23,10 @@ spring:
         knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}
 
 tutor:
+  guardrail:
+    habilitado: ${BEDROCK_GUARDRAIL_ENABLED:true}
+    id: ${BEDROCK_GUARDRAIL_ID:}
+    versao: ${BEDROCK_GUARDRAIL_VERSION:}
   documentos:
     bucket: ${TUTOR_DOCUMENTOS_BUCKET:}
     knowledge-base-id: ${BEDROCK_KNOWLEDGE_BASE_ID:}

@@ -130,14 +130,18 @@ PDFs precisam ter texto selecionável. PDFs escaneados (imagem) exigem *advanced
 
 ### 4. Subir a aplicação
 
+Configure o identificador e a versão do guardrail na região do modelo. Use `DRAFT` apenas para desenvolvimento e uma versão publicada para obter comportamento reproduzível. O perfil da aplicação precisa de acesso a `bedrock:ApplyGuardrail` para o guardrail configurado e o perfil regional utilizado. Veja o [fluxo e as políticas](docs/fase-2-guardrails.md).
+
 ```bash
 export BEDROCK_KNOWLEDGE_BASE_ID="$(terraform -chdir=infra/terraform output -raw knowledge_base_id)"
 export BEDROCK_DATA_SOURCE_ID="$(terraform -chdir=infra/terraform output -raw data_source_id)"
 export TUTOR_DOCUMENTOS_BUCKET="$(terraform -chdir=infra/terraform output -raw documents_bucket_name)"
+export BEDROCK_GUARDRAIL_ID='substitua-pelo-identificador'
+export BEDROCK_GUARDRAIL_VERSION='DRAFT'
 ./mvnw spring-boot:run
 ```
 
-Na IDE, rode `RagApplication` com as três variáveis de ambiente acima. A aplicação escuta apenas em `http://127.0.0.1:8080`.
+Na IDE, rode `RagApplication` com as cinco variáveis de ambiente acima. A aplicação escuta apenas em `http://127.0.0.1:8080`.
 
 ### 5. Enviar um documento pela API
 
@@ -168,7 +172,7 @@ Com a aplicação rodando, abra `http://127.0.0.1:8080/` no navegador. A interfa
 
 - **Nova Pergunta** (`#/pergunta`): seletor de coleção carregado de `GET /tutor/colecoes`, campo de pergunta com contador até 2000 caracteres e atalho `Ctrl + Enter`, sugestões fixas, renderização segura de Markdown (sem HTML inline) e citação das fontes.
 - **Minhas Coleções** (`#/colecoes`): lista as coleções configuradas com atalhos para perguntar ou enviar documentos.
-- **Histórico de Perguntas** (`#/historico`): histórico salvo apenas no navegador (`localStorage`, até 50 perguntas, sem armazenar respostas), com botão para limpar e reabertura rápida na tela de perguntas.
+- **Histórico de Perguntas** (`#/historico`): perguntas bloqueadas ou mascaradas na entrada ficam fora do histórico. As demais são salvas apenas no navegador (`localStorage`, até 50 perguntas, sem armazenar respostas), com botão para limpar e reabertura rápida na tela de perguntas.
 - **Documentos** (`#/documentos`): envio de arquivos PDF, MD ou TXT (até 50 MB) via `POST /tutor/colecoes/{colecao}/documentos` e acompanhamento automático da importação via `GET /tutor/importacoes/atual`.
 - **Configurações** (`#/configuracoes`): visualização somente leitura de modelo, `topK` e score mínimo retornados por `GET /tutor/configuracao`, além do status do backend via `GET /actuator/health`.
 
@@ -185,6 +189,8 @@ Resposta:
 ```json
 {
   "resposta": "Para criar um projeto usando o Spring Initializr, acesse start.spring.io ...",
+  "bloqueada": false,
+  "entradaMascarada": false,
   "fontes": [
     { "documento": "Livro-Spring-Boot.pdf", "pagina": 20 },
     { "documento": "Livro-Spring-Boot.pdf", "pagina": 23 }
@@ -195,7 +201,7 @@ Resposta:
 Quando os documentos não tratam do assunto:
 
 ```json
-{ "resposta": "Não encontrei essa informação nos documentos desta coleção.", "fontes": [] }
+{ "resposta": "Não encontrei essa informação nos documentos desta coleção.", "fontes": [], "bloqueada": false, "entradaMascarada": false }
 ```
 
 ## Configuração
@@ -203,6 +209,9 @@ Quando os documentos não tratam do assunto:
 | Variável de ambiente | Padrão | Para que serve |
 |---|---|---|
 | `TUTOR_DOCUMENTOS_BUCKET` | — (obrigatória) | Bucket de documentos |
+| `BEDROCK_GUARDRAIL_ENABLED` | `true` | Verifica entrada e saída. Desativar remove as duas verificações |
+| `BEDROCK_GUARDRAIL_ID` | Obrigatório quando habilitado | Identificador do guardrail |
+| `BEDROCK_GUARDRAIL_VERSION` | Obrigatória quando habilitado | Versão publicada ou `DRAFT` |
 | `BEDROCK_DATA_SOURCE_ID` | — (obrigatória) | Fonte de dados da Knowledge Base |
 | `BEDROCK_KNOWLEDGE_BASE_ID` | — (obrigatória) | ID da Knowledge Base criada pelo Terraform |
 | `AWS_REGION` | `us-east-2` | Região do Bedrock e da Knowledge Base |
@@ -216,6 +225,8 @@ Quando os documentos não tratam do assunto:
 As coleções aceitas ficam em `tutor.colecoes`, no `application.yml`. A aplicação não sobe se a lista estiver vazia ou com nomes fora do formato.
 
 ## Erros
+
+Bloqueios de política retornam HTTP 200 com `bloqueada=true`, mensagem em português e fontes vazias. Se a verificação falhar, a API interrompe a requisição e retorna 429 por limite, 502 por recusa do serviço ou 503 por falha de comunicação. Nenhum texto sem verificação é liberado.
 
 Os erros seguem o formato `ProblemDetail` (RFC 9457) e nunca expõem mensagens internas da AWS, ARNs ou o ID da conta.
 
@@ -244,10 +255,12 @@ Métricas principais:
 
 | Métrica | O que mostra |
 |---|---|
-| `tutor_perguntas_total{colecao, resultado}` | Perguntas por coleção, com contexto (`com_contexto`) ou sem (`sem_contexto`) |
+| `tutor_perguntas_total{colecao, resultado}` | Perguntas por coleção, com contexto (`com_contexto`), sem contexto (`sem_contexto`) ou bloqueadas (`bloqueada`) |
 | `tutor_kb_documentos_recuperados` | Trechos usados por pergunta |
 | `tutor_documentos_enviados_total{colecao, extensao}` | Documentos armazenados, inclusive antes de um conflito |
 | `tutor_importacoes_iniciadas_total` | Importações iniciadas pela API |
+| `tutor_guardrail_intervencoes_total{etapa, acao, politica}` | Uma ocorrência por família de política acionada em cada verificação |
+| `tutor_guardrail_latencia_seconds_count` e `tutor_guardrail_latencia_seconds_sum` | Total de verificações e duração acumulada por etapa, incluindo falhas |
 | `tutor_erros_total{tipo}` | Erros devolvidos pela API, por tipo |
 | `gen_ai_client_token_usage_total` | Tokens de entrada e saída (custo do modelo) |
 
@@ -285,7 +298,7 @@ Os documentos originais continuam na sua máquina.
 ## Roadmap
 
 1. ✓ Perguntas e respostas com fonte (RAG com filtro por coleção)
-2. Guardrails: tema permitido e *contextual grounding* (resposta apoiada nos trechos)
+2. ✓ Guardrails de entrada e saída. Próximas políticas incluem tema permitido e *contextual grounding* (resposta apoiada nos trechos)
 3. Simulado: gerar e corrigir questões (JPA + PostgreSQL)
 4. Painel de pontos fracos e revisão espaçada
 5. Avaliação: conjunto de perguntas de teste para medir a qualidade do RAG
