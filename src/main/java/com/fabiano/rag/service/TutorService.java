@@ -46,7 +46,8 @@ public class TutorService {
         boolean mascarada = Boolean.TRUE.equals(resposta.context().get(RespostaGuardrail.ENTRADA_MASCARADA));
         registrarMetricas(dto.colecao(), documentos, bloqueada);
 
-        return new RespostaResponseDTO(textoDa(resposta), fontesDe(documentos), bloqueada, mascarada);
+        List<FonteResponseDTO> fontes = bloqueada ? List.of() : fontesDe(documentos);
+        return new RespostaResponseDTO(textoDa(resposta), fontes, bloqueada, mascarada);
     }
 
     private String filtroPorColecao(String colecao) {

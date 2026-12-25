@@ -158,7 +158,8 @@ class TutorServiceTest {
 
     @Test
     void bloqueioDeSaidaOcultaFontes() {
-        given(vectorStore.similaritySearch(any(SearchRequest.class))).willReturn(List.of(trecho("texto", 1)));
+        given(vectorStore.similaritySearch(any(SearchRequest.class))).willReturn(List.of(
+                trecho("primeiro", 1), trecho("segundo", 1)));
         given(porta.verificar("Use o Spring Initializr.", EtapaVerificacao.SAIDA))
                 .willReturn(new ResultadoVerificacao(AcaoVerificacao.BLOQUEADO, "", List.of("word")));
         var resposta = tutorService.responder(new PerguntaRequestDTO("teste", "spring-boot"));
@@ -166,6 +167,10 @@ class TutorServiceTest {
         assertThat(resposta.resposta()).isEqualTo("A resposta foi bloqueada pelas políticas de uso do Tutor.");
         assertThat(resposta.fontes()).isEmpty();
         assertThat(contagemDePerguntas("bloqueada")).isOne();
+        var recuperados = meterRegistry.get(TutorService.METRICA_DOCUMENTOS_RECUPERADOS)
+                .tag("colecao", "spring-boot").summary();
+        assertThat(recuperados.count()).isOne();
+        assertThat(recuperados.totalAmount()).isEqualTo(2.0);
     }
 
     private Document trecho(String texto, double pagina) {
