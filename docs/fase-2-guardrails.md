@@ -1,4 +1,35 @@
-# Fase 2 — Amazon Bedrock Guardrails (Denied Topics e Contextual Grounding)
+# Fase 2 — Proteção de perguntas e respostas
+
+## Fluxo implementado
+
+1. `GuardrailEntradaAdvisor` (ordem −10) envia apenas a pergunta a `ApplyGuardrail` com origem `INPUT`. Um bloqueio encerra o fluxo antes da busca e do modelo. Uma máscara substitui o texto usado pelos dois.
+2. `QuestionAnswerAdvisor` (0) busca na coleção. `ContextoObrigatorioAdvisor` (10) encerra o fluxo sem modelo nem verificação de saída quando faltam trechos.
+3. `GuardrailSaidaAdvisor` (20) chama o modelo pela cadeia e avalia a resposta com origem `OUTPUT`. Uma máscara substitui a resposta por `outputs[].text`, mantendo fontes. Um bloqueio prevalece sobre máscaras. Intervenções não reconhecidas ou sem texto tratado também bloqueiam.
+4. A API devolve `bloqueada=true`, fontes vazias e uma das mensagens “Sua pergunta foi bloqueada pelas políticas de uso do Tutor.” ou “A resposta foi bloqueada pelas políticas de uso do Tutor.”. A interface omite do histórico local os bloqueios e as perguntas com `entradaMascarada=true`.
+
+A verificação é independente da chamada ao modelo. Uma pergunta com contexto gera duas verificações. Um erro do SDK interrompe o fluxo, sem repetir a chamada com a proteção desligada. A [configuração](../README.md#configuração) exige ID e versão ao habilitar o guardrail.
+
+## Políticas configuradas no serviço
+
+O ambiente de desenvolvimento usa Standard em `us-east-2` com perfil `us.guardrail.v1:0`. As regras pertencem à versão escolhida no Bedrock. A aplicação não cria nem altera políticas.
+
+| Família | Regra | Tratamento |
+| --- | --- | --- |
+| Conteúdo | Filtros HIGH | Bloqueio |
+| Conteúdo | Ataque ao prompt MEDIUM | Bloqueio apenas na entrada |
+| Dados pessoais | EMAIL, PHONE, PASSWORD | Máscara |
+| Dados pessoais | Cartão e AWS_SECRET_KEY | Bloqueio |
+| Expressões regulares | credencial e cpf | Máscara |
+| Expressões regulares | aws-access-key | Bloqueio |
+| Palavras | Profanidade | Bloqueio |
+
+Durante o teste com `DRAFT`, pedir que o modelo repetisse um e-mail ativou o bloqueio de conteúdo. Sem o pedido de repetição, o e-mail foi mascarado. Uma máscara de dados pessoais não garante que a pergunta passe pelos outros filtros.
+
+O contador `tutor.guardrail.intervencoes` distingue etapa (`entrada`, `saida`), ação final (`mascarado`, `bloqueado`) e família (`content`, `topic`, `pii`, `regex`, `word`, `outra`). Uma intervenção pode contar em várias famílias. Para contar perguntas bloqueadas, use `tutor.perguntas` com `resultado=bloqueada`. O temporizador `tutor.guardrail.latencia` mede cada chamada por etapa. Os logs de intervenção registram somente ação e famílias.
+
+## Material de estudo — Denied Topics e Contextual Grounding
+
+As alternativas, exemplos e estimativas a seguir são material de estudo. O fluxo atual não configura tópicos proibidos nem avalia fundamentação contextual.
 
 Guia de estudo e implementação para adicionar **Amazon Bedrock Guardrails** ao **Tutor RAG** (`Spring AI 2.1.0` + `AWS SDK v2 bedrockruntime 2.55.14`), aplicável a qualquer coleção configurada em `tutor.colecoes` (certificações ou artigos científicos), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
 
