@@ -1,4 +1,4 @@
-# Arquitetura do Tutor RAG
+# Arquitetura do Tutor RAG Bedrock
 
 Fluxo de cada componente do sistema e como ele é usado. Itens marcados com **(a fazer)** ainda não existem no código.
 

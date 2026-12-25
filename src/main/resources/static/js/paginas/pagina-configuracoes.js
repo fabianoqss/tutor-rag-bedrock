@@ -58,7 +58,7 @@ export function montarPaginaConfiguracoes(container) {
     const tituloCartao = document.createElement("h2");
     tituloCartao.id = "titulo-parametros";
     tituloCartao.className = "cartao-titulo";
-    tituloCartao.textContent = "Parâmetros do Tutor RAG";
+    tituloCartao.textContent = "Parâmetros do Tutor RAG Bedrock";
 
     cartaoCabecalho.append(icone, tituloCartao);
 

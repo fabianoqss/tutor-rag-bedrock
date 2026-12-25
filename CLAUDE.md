@@ -1,13 +1,10 @@
-# Tutor de Certificações (RAG com Amazon Bedrock)
+# Tutor RAG Bedrock
 
 ## O que é o projeto
 
-Um tutor pessoal de estudos para certificações. Ele responde perguntas usando
-a documentação oficial e as minhas anotações, sempre citando a fonte. Depois,
-vai gerar simulados no estilo das provas e acompanhar os meus pontos fracos.
-
-Certificações cobertas: CKA, AWS Generative AI Developer, Google PMLE,
-Google Professional Agentic Architect e Google GAIL.
+O `tutor-rag-bedrock` é um tutor de estudos que responde perguntas com base
+em coleções de documentos, como materiais de certificação, artigos científicos
+e anotações, citando as fontes utilizadas.
 
 O projeto também é a minha prática para a prova AWS Generative AI Developer
 (AIP-C01), então as escolhas técnicas devem seguir as boas práticas da AWS.
@@ -27,23 +24,22 @@ O projeto também é a minha prática para a prova AWS Generative AI Developer
 ### 1. Preparação da base (de vez em quando)
 
 ```
-arquivos (docs + anotações) -> bucket S3 (uma pasta por certificação) -> sync -> Knowledge Base
+arquivos (docs + anotações) -> bucket S3 (uma pasta por coleção) -> sync -> Knowledge Base
 ```
 
 Quem quebra o texto em trechos, gera os embeddings e guarda os vetores é a
 Knowledge Base. A aplicação não faz chunking nem embedding.
 
-Cada arquivo tem metadados, pelo menos `cert` (valores: `cka`, `aws-genai`,
-`pmle`, `agentic-architect`, `gail`).
+Cada arquivo tem o metadado `colecao`, correspondente ao prefixo no S3.
 
 ### 2. Pergunta (a cada uso)
 
 ```
-pergunta + cert -> ChatController -> QuestionAnswerAdvisor -> Knowledge Base (filtro por cert)
+pergunta + coleção -> TutorController -> TutorService -> QuestionAnswerAdvisor -> Knowledge Base (filtro por coleção)
                                   -> modelo no Bedrock (pergunta + trechos) -> resposta + fontes
 ```
 
-O filtro por `cert` evita misturar conteúdo de provas diferentes.
+O filtro por `colecao` restringe a busca à coleção selecionada.
 
 ## Estrutura de pacotes (sugerida)
 
@@ -94,7 +90,7 @@ As credenciais AWS vêm do perfil local (`~/.aws/credentials`), nunca do código
 
 ## Roadmap
 
-1. **Perguntas e respostas com fonte**: RAG básico com filtro por certificação.
+1. **Perguntas e respostas com fonte**: RAG básico com filtro por coleção.
 2. **Guardrails**: checar se a pergunta está no tema e se a resposta tem apoio
    nos trechos (contextual grounding).
 3. **Simulado**: gerar questões de cenário por domínio e corrigir as respostas.
