@@ -304,9 +304,12 @@ export function formatarFonte(fonte) {
     return fonte.documento;
 }
 
-export function renderizarFontes(fontes, listaElement, avisoSemFontesElement, documento = document) {
+export function renderizarFontes({ fontes, bloqueada }, listaElement, avisoSemFontesElement, documento = document) {
     listaElement.replaceChildren();
-    const fontesValidas = Array.isArray(fontes)
+    avisoSemFontesElement.textContent = bloqueada
+        ? "Bloqueada pelas políticas de uso"
+        : "Esta resposta não veio dos documentos desta coleção.";
+    const fontesValidas = !bloqueada && Array.isArray(fontes)
         ? fontes.map(formatarFonte).filter((texto) => texto.length > 0)
         : [];
 

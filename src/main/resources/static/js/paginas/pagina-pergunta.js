@@ -238,7 +238,6 @@ export function montarPaginaPergunta(container, contexto) {
     const avisoSemFontes = document.createElement("p");
     avisoSemFontes.id = "aviso-sem-fontes";
     avisoSemFontes.className = "aviso-sem-fontes";
-    avisoSemFontes.textContent = "Esta resposta não veio dos documentos desta coleção.";
     avisoSemFontes.hidden = true;
 
     blocoFontes.append(tituloFontes, listaFontes, avisoSemFontes);
@@ -390,9 +389,11 @@ export function montarPaginaPergunta(container, contexto) {
         try {
             const perguntaLimpa = pergunta.trim();
             const resultado = await perguntar(perguntaLimpa, colecao);
-            registrarNoHistorico(perguntaLimpa, colecao);
+            if (!resultado.bloqueada && !resultado.entradaMascarada) {
+                registrarNoHistorico(perguntaLimpa, colecao);
+            }
             renderizarMarkdownSeguro(resultado.resposta, textoResposta);
-            renderizarFontes(resultado.fontes, listaFontes, avisoSemFontes);
+            renderizarFontes(resultado, listaFontes, avisoSemFontes);
             conteudoResposta.hidden = false;
         } catch (erro) {
             secaoResposta.hidden = true;

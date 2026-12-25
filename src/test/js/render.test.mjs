@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderizarMarkdownSeguro } from "../../main/resources/static/js/render.js";
+import { renderizarFontes, renderizarMarkdownSeguro } from "../../main/resources/static/js/render.js";
 
 function criarElemento(tag) {
     const atributos = new Map();
@@ -166,4 +166,20 @@ test("deve neutralizar tags HTML e links maliciosos dentro de listas aninhadas",
     assert.equal(extrairTexto(ul.children[0]).includes("javascript:"), false);
     assert.equal(ul.children[0].children.some((no) => no.tagName === "A"), false);
     assert.equal(ul.children[0].children.some((no) => no.tagName === "CODE"), true);
+});
+
+test("distingue bloqueio de ausência de fontes e limpa o aviso anterior", () => {
+    const documento = criarDocumentoFalso();
+    const lista = criarElemento("ul");
+    const aviso = criarElemento("p");
+    const fontes = [{ documento: "livro.pdf", pagina: 2 }];
+
+    renderizarFontes({ fontes, bloqueada: false }, lista, aviso, documento);
+    assert.equal(lista.children.length, 1);
+    renderizarFontes({ fontes, bloqueada: true }, lista, aviso, documento);
+    assert.equal(lista.children.length, 0);
+    assert.equal(aviso.hidden, false);
+    assert.equal(aviso.textContent, "Bloqueada pelas políticas de uso");
+    renderizarFontes({ fontes: [] }, lista, aviso, documento);
+    assert.equal(aviso.textContent, "Esta resposta não veio dos documentos desta coleção.");
 });
