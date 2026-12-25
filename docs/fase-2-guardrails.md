@@ -31,7 +31,7 @@ O contador `tutor.guardrail.intervencoes` distingue etapa (`entrada`, `saida`), 
 
 As alternativas, exemplos e estimativas a seguir são material de estudo. O fluxo atual não configura tópicos proibidos nem avalia fundamentação contextual.
 
-Guia de estudo e implementação para adicionar **Amazon Bedrock Guardrails** ao **Tutor RAG** (`Spring AI 2.1.0` + `AWS SDK v2 bedrockruntime 2.55.14`), aplicável a qualquer coleção configurada em `tutor.colecoes` (certificações ou artigos científicos), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
+Guia de estudo e implementação para adicionar **Amazon Bedrock Guardrails** ao **Tutor RAG Bedrock** (`Spring AI 2.1.0` + `AWS SDK v2 bedrockruntime 2.55.14`), aplicável a qualquer coleção configurada em `tutor.colecoes` (certificações ou artigos científicos), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
 
 > Todas as classes e assinaturas do Spring AI `2.1.0` e do AWS SDK v2 `2.55.14` foram verificadas diretamente nos fontes dos JARs no repositório Maven local. Os limites e preços foram conferidos na documentação oficial da AWS.
 
@@ -57,7 +57,7 @@ Guia de estudo e implementação para adicionar **Amazon Bedrock Guardrails** ao
 
 Diferente de listas estáticas de palavras (*word filters*), **Denied Topics** usa avaliação semântica baseada em uma definição em linguagem natural e exemplos opcionais. Se a entrada do usuário ou a saída do modelo corresponder a um tópico negado, o Guardrail bloqueia a resposta e devolve uma mensagem padrão configurável.
 
-Exemplos práticos para o Tutor RAG:
+Exemplos práticos para o Tutor RAG Bedrock:
 - **Vazamento de questões reais de prova (*brain dumps*)**: definição cobrindo pedidos por questões vazadas, dumps reais de exame ou respostas memorizadas de provas oficiais (relevante para coleções de certificações).
 - **Assuntos fora do escopo das coleções**: por exemplo, aconselhamento médico, jurídico ou financeiro pessoal (evite bloquear termos técnicos legítimos caso adicione coleções de artigos científicos de áreas específicas, como biomedicina no PubMed Central — ajuste os *denied topics* conforme as coleções habilitadas em `tutor.colecoes`).
 

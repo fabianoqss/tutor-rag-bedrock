@@ -1,6 +1,6 @@
 # Fase 1 — RAG Básico com Spring AI 2.1 e Amazon Bedrock Knowledge Base
 
-Guia de estudo e implementação para o **Tutor RAG** (`Java 25`, `Spring Boot 4.2.0`, `Spring AI 2.1.0`), cobrindo coleções genéricas de conhecimento (certificações como `cka`/`aws-genai` ou acervos de artigos científicos como `artigos-ml`), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
+Guia de estudo e implementação para o **Tutor RAG Bedrock** (`Java 25`, `Spring Boot 4.2.0`, `Spring AI 2.1.0`), cobrindo coleções genéricas de conhecimento (certificações como `cka`/`aws-genai` ou acervos de artigos científicos como `artigos-ml`), alinhado à prova **AWS Certified Generative AI Developer – Professional (AIP-C01)**.
 
 > Todas as classes, constantes e propriedades de Spring AI citadas abaixo foram verificadas diretamente no código-fonte dos artefatos `2.1.0` instalados no repositório Maven local.
 

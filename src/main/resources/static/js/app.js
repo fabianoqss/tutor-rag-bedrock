@@ -155,7 +155,7 @@ function renderizarRotaAtual() {
 
     const rota = obterRotaDoHash();
     controladorNavegacao.atualizarRotaAtiva(rota);
-    document.title = `${rota.titulo} — Tutor RAG`;
+    document.title = `${rota.titulo} — Tutor RAG Bedrock`;
 
     paginaAtiva = rota.montar(conteudoPrincipal, {
         navegar,

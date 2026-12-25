@@ -7,7 +7,7 @@ spring:
       max-file-size: 50MB
       max-request-size: 51MB
   application:
-    name: rag
+    name: tutor-rag-bedrock
   ai:
     bedrock:
       aws:

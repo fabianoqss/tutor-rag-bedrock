@@ -1,4 +1,4 @@
-# Tutor RAG com Amazon Bedrock
+# Tutor RAG Bedrock
 
 Um tutor de estudos que responde perguntas **com base nos seus próprios documentos** (livros, anotações, artigos, documentos jurídicos), sempre citando de onde tirou a informação. Se os documentos não tiverem a resposta, ele diz que não encontrou, em vez de inventar.
 
@@ -40,6 +40,8 @@ O fluxo detalhado de cada componente está em [`docs/arquitetura.md`](docs/arqui
 | Testes | JUnit 5, Mockito, MockMvc |
 
 ## Estrutura do projeto
+
+O [repositório no GitHub](https://github.com/fabianoqss/tutor-rag-bedrock), o artefato Maven e a aplicação Spring Boot usam o nome `tutor-rag-bedrock`. O pacote Java continua sendo `com.fabiano.rag`. Nos painéis do Prometheus, use o filtro `application="tutor-rag-bedrock"` para as novas métricas.
 
 ```
 .
