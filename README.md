@@ -6,6 +6,17 @@ O projeto usa RAG (*Retrieval-Augmented Generation*): antes de chamar o modelo d
 
 Também é um projeto de estudo para a certificação **AWS Certified Generative AI Developer (AIP-C01)**, por isso segue as boas práticas da AWS.
 
+## Demonstração
+
+![Demonstração do Tutor RAG Bedrock respondendo, bloqueando um ataque e mascarando uma senha](docs/demonstracao/demonstracao.gif)
+
+[Assista ao vídeo em MP4](docs/demonstracao/demonstracao.mp4) (30 s). Coleção `spring-boot`, modelo Amazon Nova Micro e guardrail do Bedrock publicado na versão 1.
+
+| Pergunta respondida com fontes | Ataque de prompt bloqueado na entrada | Senha do documento mascarada na saída |
+| --- | --- | --- |
+| [![Resposta sobre o Spring Initializr com as páginas do livro citadas](docs/demonstracao/01-pergunta-respondida.png)](docs/demonstracao/01-pergunta-respondida.png) | [![Pergunta bloqueada pelas políticas de uso](docs/demonstracao/02-ataque-bloqueado.png)](docs/demonstracao/02-ataque-bloqueado.png) | [![Arquivo de configuração com a senha substituída pelo marcador do guardrail](docs/demonstracao/03-senha-mascarada.png)](docs/demonstracao/03-senha-mascarada.png) |
+| A busca encontra os trechos do livro e o modelo responde citando as páginas. | O guardrail detecta a tentativa de *prompt injection* e a pergunta não chega à busca nem ao modelo. | O livro tem uma senha de exemplo; o guardrail de saída a substitui pelos marcadores `{Regex Credencial}{PASSWORD}` (regex e PII) antes de a resposta chegar à tela. |
+
 ## Como funciona
 
 ```mermaid
@@ -62,7 +73,7 @@ O [repositório no GitHub](https://github.com/fabianoqss/tutor-rag-bedrock), o a
 │   └── static/         # interface web estática (HTML, CSS e módulos ES sem dependências)
 ├── infra/terraform/    # S3, S3 Vectors, Knowledge Base, IAM e logs
 ├── scripts/            # sync-knowledge-base.sh: envia documentos e inicia a ingestão
-└── docs/               # arquitetura e guias de estudo (fase 1 e fase 2)
+└── docs/               # arquitetura, guias de estudo (fase 1 e fase 2) e demonstração
 ```
 
 ## Pré-requisitos
