@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "BEDROCK_GUARDRAIL_ENABLED=false",
         "BEDROCK_KNOWLEDGE_BASE_ID=test-kb",
         "BEDROCK_DATA_SOURCE_ID=test-source",
         "TUTOR_DOCUMENTOS_BUCKET=test-bucket"
